@@ -75,7 +75,9 @@ def compile_foundation(work, sdk, flags, desktop, run):
     import build_foundation_seam as seam
     port = work / 'foundation.o'
     upstream = sorted(seam.generate_upstream().glob('*.swift'))
-    run(seam.swift_flags(Path(sdk)) + ['-emit-object', *sorted(seam.SEAM_SOURCES.glob('*.swift')), *upstream, '-o', port])
+    older = sorted((SHIMS / 'older15/foundation').glob('*.swift'))
+    run(seam.swift_flags(Path(sdk)) + ['-D', 'ENCORE_IOS15', '-emit-object',
+                                      *sorted(seam.SEAM_SOURCES.glob('*.swift')), *older, *upstream, '-o', port])
     target_platform(port)
     wanted = (SHIMS / 'mobile/foundation.txt').read_text().split()
     text, aliased, _ = seam.make_aliases(port, wanted)
