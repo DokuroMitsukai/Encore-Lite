@@ -1,15 +1,8 @@
 // Foundation seam: iOS 16's AttributedString.AttributeRunBoundaries.
 import Foundation
 
-extension AttributedString {
-    public enum AttributeRunBoundaries: Hashable, Sendable {
-        case paragraph
-        case character(Character)
-    }
-}
-
 extension AttributedStringKey {
-    public static var runBoundaries: Foundation.AttributedString.AttributeRunBoundaries? { nil }
+    public static var runBoundaries: AttributedString.AttributeRunBoundaries? { nil }
     public static var inheritedByAddedText: Bool { true }
     public static var invalidationConditions: Set<AttributedString.AttributeInvalidationCondition>? { nil }
 }

@@ -76,15 +76,23 @@ def compile_foundation(work, sdk, flags, desktop, run):
     port = work / 'foundation.o'
     upstream = sorted(seam.generate_upstream().glob('*.swift'))
     older = sorted((SHIMS / 'older15/foundation').glob('*.swift'))
+    # This type shadows the SDK's nested name, so it is compiled into its own
+    # object; the rest of the seam keeps referring to the SDK type.
+    ab_source = SHIMS / 'older15/foundation/AttributeRunBoundaries16.swift'
     run(seam.swift_flags(Path(sdk)) + ['-D', 'ENCORE_IOS15', '-emit-object',
-                                      *sorted(seam.SEAM_SOURCES.glob('*.swift')), *older, *upstream, '-o', port])
+                                      *sorted(seam.SEAM_SOURCES.glob('*.swift')),
+                                      *(p for p in older if p != ab_source), *upstream, '-o', port])
     target_platform(port)
+    ab = work / 'foundation-ab.o'
+    run(seam.swift_flags(Path(sdk)) + ['-D', 'ENCORE_IOS15', '-emit-object', ab_source, '-o', ab])
+    target_platform(ab)
     wanted = (SHIMS / 'mobile/foundation.txt').read_text().split()
     text, aliased, _ = seam.make_aliases(port, wanted)
-    (work / 'foundation-names.s').write_text(text)
+    ab_text, _, _ = seam.make_aliases(ab, wanted)
+    (work / 'foundation-names.s').write_text(text + ab_text)
     run(['clang', *desktop, '-c', 'foundation-names.s', '-o', 'foundation-names.o'])
     (work / 'foundation.unexport').write_text(
-        '\n'.join(sorted(set(seam.nm_defined(port)) - set(wanted))) + '\n')
+        '\n'.join(sorted((set(seam.nm_defined(port)) | set(seam.nm_defined(ab))) - set(wanted))) + '\n')
     # TipKit, which iOS 16 lacks altogether: the backport of scripts/build_tipkit.py against that same Predicate.
     run(seam.swift_flags(Path(sdk)) + ['-emit-module', '-emit-module-path', seam.MODULE + '.swiftmodule', *upstream,
                                        *[seam.SEAM_SOURCES / name for name in ('PredicateSupport.swift', 'PredicateCodableConfiguration.swift')]])
@@ -100,7 +108,7 @@ def compile_foundation(work, sdk, flags, desktop, run):
          port, '-o', 'foundation-unique.o'])
     descriptors = work / 'foundation-key-descriptors.o'
     run(['clang', *desktop, '-c', SHIMS / 'older15/foundation/AttributedStringKeyDescriptors.s', '-o', descriptors])
-    return [work / 'foundation-unique.o', work / 'foundation-names.o', work / 'tipkit.o', descriptors]
+    return [work / 'foundation-unique.o', work / 'foundation-names.o', work / 'tipkit.o', descriptors, ab]
 
 
 def compile_swiftdata(work, common, catalyst, run):
