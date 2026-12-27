@@ -351,6 +351,7 @@ extension Picker where Label == SwiftUI.Label<Text, Image> {
     }
 }
 
+#if !ENCORE_IOS15
 @available(iOS 17.0, *)
 extension ControlGroup {
     public init<C: View>(_ title: LocalizedStringKey, image: EncoreDTS.ImageResource, @ViewBuilder content: () -> C) where Content == LabeledControlGroupContent<C, SwiftUI.Label<Text, Image>> {
@@ -364,9 +365,11 @@ extension ControlGroup {
         self.init(content: content) { SwiftUI.Label { Text(title) } icon: { image.picture } }
     }
 }
+#endif
 
 // MARK: - Split views that say which column a phone starts with
 
+#if !ENCORE_IOS15
 @available(iOS 17.0, *)
 extension NavigationSplitView {
     public init(columnVisibility: Binding<NavigationSplitViewVisibility>, preferredCompactColumn: Binding<EncoreSwiftUIMissing::NavigationSplitViewColumn>,
@@ -386,6 +389,7 @@ extension NavigationSplitView {
         self.init(sidebar: sidebar, detail: detail)
     }
 }
+#endif
 
 // MARK: - Environment
 
@@ -583,7 +587,11 @@ private struct EncoreInspector<Panel: View>: ViewModifier {
     }
     func body(content: Content) -> some View {
         if size.wrappedValue == .compact {
+#if ENCORE_IOS15
+            content.sheet(isPresented: isPresented) { panel }
+#else
             content.sheet(isPresented: isPresented) { panel.presentationDetents([.medium, .large]) }
+#endif
         } else {
             HStack(spacing: 0) {
                 content.frame(maxWidth: .infinity)
@@ -657,7 +665,11 @@ extension View {
         background(EncorePencil { action(.init(hoverPose: nil)) })
     }
     public func accessibilityActions<C: View>(category: EncoreSwiftUIMissing::AccessibilityActionCategory, @ViewBuilder _ content: () -> C) -> some View {
+#if ENCORE_IOS15
+        self
+#else
         accessibilityActions(content)
+#endif
     }
 
     // The result type of this one is compiled into apps (it is inlinable in the SDK).
@@ -714,8 +726,10 @@ extension Scene {
 extension Transaction { public var dismissBehavior: EncoreSwiftUIMissing::DismissBehavior { get { .interactive } set {} } }
 @available(iOS 17.0, *)
 extension TabViewStyle where Self == EncoreSwiftUIMissing::TabBarOnlyTabViewStyle { public static var tabBarOnly: Self { Self() } }
+#if !ENCORE_IOS15
 @available(iOS 17.0, *)
 extension ContentTransition { public static var symbolEffect: ContentTransition { .opacity } }
+#endif
 @available(iOS 17.0, *)
 extension ContentShapeKinds { public static var accessibility: ContentShapeKinds { .interaction } }
 @available(iOS 17.0, *)

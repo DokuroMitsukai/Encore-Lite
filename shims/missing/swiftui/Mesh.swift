@@ -24,7 +24,7 @@ public struct MeshGradient: ShapeStyle, Equatable, @unchecked Sendable {
     public var smoothsColors: Bool
     public var colorSpace: Gradient.ColorSpace
     public init(width: Int, height: Int, locations: EncoreSwiftUIMissing::MeshGradient.Locations, colors: EncoreSwiftUIMissing::MeshGradient.Colors, background: Color = .clear, smoothsColors: Bool = true,
-                colorSpace: Gradient.ColorSpace = .device) {
+                colorSpace: Gradient.ColorSpace) {
         self.width = width
         self.height = height
         self.locations = locations

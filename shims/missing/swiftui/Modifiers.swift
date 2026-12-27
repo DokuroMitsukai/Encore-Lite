@@ -75,10 +75,11 @@ final class EncoreToolbarItems {
 
     @ToolbarContentBuilder public var body: some CustomizableToolbarContent {
         let items = (storage as! EncoreToolbarItems).items
-        if items.count > 0 { ToolbarItem(id: items[0].id, placement: items[0].placement) { items[0].view } }
-        if items.count > 1 { ToolbarItem(id: items[1].id, placement: items[1].placement) { items[1].view } }
-        if items.count > 2 { ToolbarItem(id: items[2].id, placement: items[2].placement) { items[2].view } }
-        if items.count > 3 { ToolbarItem(id: items[3].id, placement: items[3].placement) { items[3].view } }
+        ToolbarItem(id: items.first?.id ?? "encore", placement: items.first?.placement ?? .automatic) {
+            HStack(spacing: 0) {
+                ForEach(items.indices, id: \.self) { index in items[index].view }
+            }
+        }
     }
 }
 
@@ -131,6 +132,7 @@ extension UIViewControllerRepresentable {
     public static func _layoutOptions(_ provider: UIViewControllerType) -> _PlatformViewRepresentableLayoutOptions { [] }
 }
 
+#if !ENCORE_IOS15
 private struct EncoreEmptyRoot<Root> {}
 
 extension Layout {
@@ -142,6 +144,7 @@ extension Layout {
         EmptyView._makeView(view: root[\.encoreNothing], inputs: inputs)
     }
 }
+#endif
 
 extension Shape {
     var encoreUnused: Void { () }

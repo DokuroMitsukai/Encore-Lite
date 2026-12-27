@@ -79,6 +79,7 @@ extension GraphicsContext.Filter {
 
 // MARK: - Controls
 
+#if !ENCORE_IOS15
 @available(iOS 17.0, *)
 extension Picker {
     public init<C: RandomAccessCollection>(sources: C, selection: KeyPath<C.Element, Binding<SelectionValue>>, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label,
@@ -86,6 +87,7 @@ extension Picker {
         self.init(sources: sources, selection: selection, content: content, label: label)
     }
 }
+#endif
 @available(iOS 17.0, *)
 extension Picker where Label == Text {
     public init(_ titleKey: LocalizedStringKey, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content, @ViewBuilder currentValueLabel: () -> some View) {
@@ -94,6 +96,7 @@ extension Picker where Label == Text {
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content, @ViewBuilder currentValueLabel: () -> some View) {
         self.init(title, selection: selection, content: content)
     }
+#if !ENCORE_IOS15
     public init<C: RandomAccessCollection>(_ titleKey: LocalizedStringKey, sources: C, selection: KeyPath<C.Element, Binding<SelectionValue>>, @ViewBuilder content: () -> Content,
                                            @ViewBuilder currentValueLabel: () -> some View) {
         self.init(titleKey, sources: sources, selection: selection, content: content)
@@ -102,6 +105,7 @@ extension Picker where Label == Text {
                                                                                    @ViewBuilder currentValueLabel: () -> some View) {
         self.init(title, sources: sources, selection: selection, content: content)
     }
+#endif
 }
 private extension EncoreDTS.ImageResource { var label: Image { Image(name, bundle: bundle) } }
 @available(iOS 17.0, *)
@@ -112,6 +116,7 @@ extension Picker where Label == SwiftUI.Label<Text, Image> {
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image: EncoreDTS.ImageResource, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content, @ViewBuilder currentValueLabel: () -> some View) {
         self.init(selection: selection, content: content) { SwiftUI.Label { Text(title) } icon: { image.label } }
     }
+#if !ENCORE_IOS15
     public init<C: RandomAccessCollection>(_ titleKey: LocalizedStringKey, image: EncoreDTS.ImageResource, sources: C, selection: KeyPath<C.Element, Binding<SelectionValue>>, @ViewBuilder content: () -> Content)
         where C.Element == Binding<SelectionValue> {
         self.init(sources: sources, selection: selection, content: content) { SwiftUI.Label { Text(titleKey) } icon: { image.label } }
@@ -128,7 +133,9 @@ extension Picker where Label == SwiftUI.Label<Text, Image> {
                                                                                    @ViewBuilder currentValueLabel: () -> some View) where C.Element == Binding<SelectionValue> {
         self.init(sources: sources, selection: selection, content: content) { SwiftUI.Label { Text(title) } icon: { image.label } }
     }
+#endif
 }
+#if !ENCORE_IOS15
 @available(iOS 17.0, *)
 extension Toggle where Label == SwiftUI.Label<Text, Image> {
     public init<C: RandomAccessCollection>(_ titleKey: LocalizedStringKey, image: EncoreDTS.ImageResource, sources: C, isOn: KeyPath<C.Element, Binding<Bool>>) {
@@ -138,6 +145,7 @@ extension Toggle where Label == SwiftUI.Label<Text, Image> {
         self.init(sources: sources, isOn: isOn) { SwiftUI.Label { Text(title) } icon: { image.label } }
     }
 }
+#endif
 
 // MARK: - Values kept for an app
 

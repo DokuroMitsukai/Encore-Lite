@@ -137,6 +137,22 @@ def compile_swiftdata(work, common, catalyst, run):
     return objects
 
 
+
+# Requirements and default implementations added to SwiftUI protocols after iOS 15.6.
+# Only metadata/witness slots reference these; the iOS 15 runtime skips NULL requirement
+# descriptors, and the same weak binds resolve to SwiftUI's real symbols on newer systems.
+IOS15_WEAK_IMPORTS = {
+    '_$s7SwiftUI14EnvironmentKeyP12_valuesEqualySb5ValueQz_AFtFZTq',
+    '_$s7SwiftUI14EnvironmentKeyPAAE12_valuesEqualySb5ValueQz_AFtFZ',
+    '_$s7SwiftUI14EnvironmentKeyPAASQ5ValueRpzrlE12_valuesEqualySbAE_AEtFZ',
+    '_$s7SwiftUI14ToolbarContentP05_makeC07content6inputsAA01_C7OutputsVAA11_GraphValueVyxG_AA01_C6InputsVtFZTq',
+    '_$s7SwiftUI14ToolbarContentPAAE05_makeC07content6inputsAA01_C7OutputsVAA11_GraphValueVyxG_AA01_C6InputsVtFZ',
+    '_$s7SwiftUI19UIViewRepresentableP12sizeThatFits_6uiView7contextSo6CGSizeVSgAA08ProposedI4SizeV_0C4TypeQzAA0cD7ContextVyxGtFTq',
+    '_$s7SwiftUI19UIViewRepresentablePAAE12sizeThatFits_6uiView7contextSo6CGSizeVSgAA08ProposedI4SizeV_0C4TypeQzAA0cD7ContextVyxGtF',
+    '_$s7SwiftUI5ShapeP12sizeThatFitsySo6CGSizeVAA16ProposedViewSizeVFTq',
+    '_$s7SwiftUI5ShapePAAE12sizeThatFitsySo6CGSizeVAA16ProposedViewSizeVF',
+}
+
 def compile_all(work, *, mobile=False, diagnostics=()):
     sdk = Path(subprocess.check_output(['xcrun', '--show-sdk-path'], text=True).strip())
     ios = sdk / 'System/iOSSupport'
@@ -343,6 +359,9 @@ exports:
         absent = absent_imports(imports)
         if absent:
             raise ValueError('iOS 16 does not have: ' + repr(absent))
+    if mobile:
+        import macho
+        macho.weaken_imports(result, IOS15_WEAK_IMPORTS)
     weaken_flat_imports(result)
     run(['codesign', '-f', '-s', '-', result])
     run(['codesign', '-v', result])

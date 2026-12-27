@@ -275,6 +275,13 @@ struct EncoreShaderPass {
 }
 
 /// Pictures passed to a shader as such.
+#if ENCORE_IOS15
+@available(iOS 17.0, *)
+@MainActor
+enum EncoreShaderPictures {
+    static func texture(_ image: Image, _ scale: CGFloat) -> MTLTexture? { nil }
+}
+#else
 @available(iOS 17.0, *)
 @MainActor
 enum EncoreShaderPictures {
@@ -290,6 +297,7 @@ enum EncoreShaderPictures {
         return pixels.texture
     }
 }
+#endif
 
 // MARK: - The view's picture
 
@@ -379,6 +387,15 @@ private struct EncoreLayers {
     }
 }
 
+#if ENCORE_IOS15
+@MainActor
+private final class EncoreSnapshot<Content: View> {
+    var changed: () -> Void = {}
+    func isStale(_ marker: UIView?, _ effect: UIView) -> Bool { false }
+    func take(_ content: Content, _ environment: EnvironmentValues, _ size: CGSize, _ scale: CGFloat,
+              _ marker: UIView? = nil, _ effect: UIView? = nil) -> EncoreShot? { nil }
+}
+#else
 @MainActor
 private final class EncoreSnapshot<Content: View> {
     private var renderer: ImageRenderer<EncoreStillView<Content>>?, watch: AnyCancellable?
@@ -454,6 +471,7 @@ private final class EncoreSnapshot<Content: View> {
         return (EncoreShot(pixels: pixels, region: region), context)
     }
 }
+#endif
 @MainActor private var encoreUnderBars: [ObjectIdentifier: Bool] = [:]
 @MainActor private func encoreRunsUnderBars(_ type: Any.Type) -> Bool {
     if let known = encoreUnderBars[ObjectIdentifier(type)] { return known }
@@ -490,6 +508,9 @@ struct EncoreShaded<Content: View>: View {
     @Environment(\.displayScale) private var scale
 
     var body: some View {
+#if ENCORE_IOS15
+        content
+#else
         if isStill, isEnabled { still } else {
             content
                 .background { if isEnabled { EncoreShaderMarker(seen: seen).accessibilityHidden(true) } }
@@ -501,6 +522,7 @@ struct EncoreShaded<Content: View>: View {
                     }
                 }
         }
+#endif
     }
     private var still: some View {
         content.hidden().overlay {

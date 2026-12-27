@@ -68,7 +68,13 @@ extension NWError {
 
 extension ScrollIndicatorVisibility {
     @_silgen_name("$s7SwiftUI25ScrollIndicatorVisibilityV2eeoiySbAC_ACtFZ")
-    public static func encoreEqual(_ a: Self, _ b: Self) -> Bool { String(describing: a) == String(describing: b) }
+    public static func encoreEqual(_ a: Self, _ b: Self) -> Bool {
+#if ENCORE_IOS15
+        true
+#else
+        String(describing: a) == String(describing: b)
+#endif
+    }
 }
 
 // ---- PencilKit (16.4): erasers had one width. Eraser.c has the eraser type.

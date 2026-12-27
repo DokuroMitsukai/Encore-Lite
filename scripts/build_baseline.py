@@ -41,7 +41,7 @@ def compile_objects(out, sdk):
         flags = ['swiftc', '-sdk', sdk, '-module-name', module, '-parse-as-library', '-emit-object']
         if name in CATALYST:
             flags += ['-target', 'arm64-apple-ios16.0-macabi', '-F', frameworks, '-swift-version', '5',
-                      '-O', '-whole-module-optimization']
+                      '-O', '-whole-module-optimization', '-D', 'ENCORE_IOS15']
             if module in ('EncoreUnitCurve', 'EncoreTraitBridge', 'EncoreSwiftUI27', 'EncoreTransitions', 'EncorePlaceholder'):
                 flags.append('-enable-library-evolution')
         else:

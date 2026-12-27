@@ -94,7 +94,11 @@ public struct AutomaticTextEditorStyle: EncoreSwiftUIMissing::TextEditorStyle {
 extension View {
     // A plain editor is one without the editor's own background.
     public func textEditorStyle<S: EncoreSwiftUIMissing::TextEditorStyle>(_ style: S) -> some View {
+#if ENCORE_IOS15
+        self
+#else
         scrollContentBackground(style is EncoreSwiftUIMissing::PlainTextEditorStyle ? .hidden : .automatic)
+#endif
     }
 }
 
@@ -215,7 +219,11 @@ extension View {
     public func focusable(_ isFocusable: Bool = true, interactions: EncoreSwiftUIMissing::FocusInteractions) -> some View { self }
     public func onContinuousHover(coordinateSpace: some CoordinateSpaceProtocol = .local,
                                   perform action: @escaping (HoverPhase) -> Void) -> some View {
+#if ENCORE_IOS15
+        self
+#else
         onContinuousHover(coordinateSpace: coordinateSpace.coordinateSpace as CoordinateSpace, perform: action)
+#endif
     }
 
     public func fileExporter<D: FileDocument>(isPresented: Binding<Bool>, document: D?, contentTypes: [UTType] = [], defaultFilename: String? = nil,

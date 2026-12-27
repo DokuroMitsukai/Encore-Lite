@@ -113,7 +113,9 @@ def compile_objects(work, modern=False):
                 found = re.match(r'protocol conformance descriptor for (?:<\w+ .*?> )?EncoreBorrowed\.(\w+)(?:<\w+>)? : \w+\.(\w+) in ', line)
                 if found:
                     records[found.groups()] = label
-            for stand_in, protocol, kind, conforms in BORROWED:
+            # ImageRenderer and ScrollDismissesKeyboardMode do not exist on iOS 15.6.
+            active = BORROWED if modern else [e for e in BORROWED if e[0] not in ('EncoreRenderer', 'EncoreKeyboardMode')]
+            for stand_in, protocol, kind, conforms in active:
                 ours, real = records[stand_in, protocol], '_$s' + kind + conforms + 'Mc'
                 pointer = pointers.setdefault('_$s' + re.sub(r'([CV])yx$', r'\1', kind) + 'Mn', 'l_borrowed_%d' % len(pointers))
                 before, record = text.split('\n%s:\n' % ours)
