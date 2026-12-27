@@ -142,15 +142,37 @@ Install it with TrollStore or AppSync Unified, or unzip the IPA and put
 RootHide, place `_TrollStoreLite` beside the app if the installer did not.
 `build/loader-probe/probe-info.txt` records the embedded dylib SHA-256.
 
+## Typed compatibility fixture
+
+`scripts/build_compat_fixture.py` builds
+`build/compat-fixture/EncoreCompatFixture.ipa`. The SwiftUI fixture is compiled
+with an iOS 16 deployment target and test-only link stubs that bind its shim
+imports to the embedded `EncoreApps16.dylib`; other imports link against the
+19G71 provider declarations. It exercises `Locale.Region`
+equality/hash/Set/Codable, URL `percentEncoded` components, UIKit list
+configuration/control/scroll shims, and a SwiftUI `@State` counter, and opens
+the system share sheet automatically.
+
+On iPhone X iOS 15.6 (19G71), `EncoreCompatFixture` reported PASS with 18/18
+test imports bound to `EncoreApps16.dylib`, all checks passing, and the SwiftUI
+counter updating from 0 to 2 while tapping Increment across two observed launches
+(PID 31296, launch 2). A third clean cold launch is still needed to finish this
+milestone.
+
+The fixture also exposed and fixed two missing shims: the iOS 16 optional
+`Font.system(size:weight:design:)` SwiftUI overload and
+`UIControl.performPrimaryAction`; `Locale.Region`'s Hashable/Codable
+conformances are now exported by the library.
+
 ## Remaining work
 
 The full package still targets iOS 16. Its runtime, package checks, installer,
 launch integration and patcher have not been ported. The generators include
 iOS 16.0, but their checked-in tables still need regeneration and review.
 The reference library is built with `minos 15.6` and has no missing mandatory
-imports or strong loads. `EncoreLoaderProbe` PASSED on an iPhone X with iOS
-15.6 (19G71): `dlopen(RTLD_NOW)` loaded the dylib, all checked shim exports
-resolved, and the UIKit/symbol smoke checks passed. Next is exercising real
-app code paths; for a real App Store app, Todoist or Buffer are the lightest
-upstream-tested candidates, but they need the iOS 15 installer and patcher
-first.
+imports or strong loads. `EncoreLoaderProbe` and `EncoreCompatFixture` have
+PASSED on an iPhone X with iOS 15.6 (19G71). After the third fixture cold
+launch, the next milestone is a minimal offline patcher built from
+`scripts/rewrite_app.py` and an unencrypted iOS 16 fixture build; for a real
+App Store app, Todoist or Buffer are the lightest upstream-tested candidates,
+but they need the iOS 15 installer and patcher first.
