@@ -22,8 +22,8 @@ OPUS = Path(os.environ.get('ENCORE_OPUS_PREFIX', '/opt/homebrew/opt/opus')).reso
 AUDIO_LINK = ['-Wl,-load_hidden,' + str(OPUS / 'lib/libopus.a'), '-framework', 'CoreMedia']
 OUTPUT = ROOT / 'build/encorecompat.dylib'
 
-# The local baseline supplies compatibility modules that have no source
-# checkout here. New modules are built from shims/ in a fresh work directory.
+# Keep link order identical between the legacy local build and the mobile build.
+# Only the legacy build consumes objects from local/takeover/base.
 OBJECTS = """
 views.o aliases.o base/dts/dts.o base/dshim/attrs.o base/edinit/initwrapper.o
 base/streamcompat/stream.o base/swiftui_shim/support/support.o base/swiftui_shim/swiftui.o
@@ -45,20 +45,26 @@ REEXPORTS = ('Network', 'UIKit', 'CoreGraphics')
 
 
 def link_objects(work, mobile):
-    objects = [LOCAL / f if f.startswith('base/') else work / f for f in OBJECTS]
+    objects = [LOCAL / f if not mobile and f.startswith('base/') else work / f for f in OBJECTS]
     if mobile:
         # Mobile supplies its own implementations and uses the system PhotosUI types.
         replaced = {'override.o', 'sync.o', 'financekit.o', 'marketplace.o', 'ai_next_thunk.o'}
-        generated = {BASE / 'uishim/uikit_shim.o': work / 'traits.o',
-                     BASE / 'lazystate/ls.o': work / 'ls.o'}
+        generated = {work / 'base/uishim/uikit_shim.o': work / 'traits.o',
+                     work / 'base/lazystate/ls.o': work / 'ls.o'}
         objects = [generated.get(o, o) for o in objects
                    if o.name not in replaced and o.parent.name != 'photosui']
     return objects + [work / 'version.o']
 
 
 def missing_mobile_inputs():
-    inputs = [obj for obj in link_objects(ROOT / 'build/mobile', True) if BASE in obj.parents]
-    inputs += [BASE / 'encorecompat/stubs.s', *(BASE / f'rx/libswift{lib}.tbd' for lib in REEXPORTS)]
+    import build_baseline
+    work = ROOT / 'build/mobile'
+    swift = build_baseline.DESKTOP.keys() | build_baseline.CATALYST.keys()
+    inputs = [build_baseline.SOURCE / 'dshim' / name for name in ('module.modulemap', 'shim.h')]
+    for obj in link_objects(work, True):
+        if work / 'base' in obj.parents:
+            name = obj.relative_to(work / 'base').with_suffix('').as_posix()
+            inputs.append(build_baseline.SOURCE / (name + ('.swift' if name in swift else '.s')))
     return [path.relative_to(ROOT) for path in inputs if not path.is_file()]
 
 
@@ -121,8 +127,10 @@ def compile_all(work, *, mobile=False, diagnostics=()):
         subprocess.run(args, cwd=work, check=True)
 
     if mobile:      # independent of the rest: compiled alongside it
+        import build_baseline
         import build_missing
-        pool = ThreadPoolExecutor(3)
+        pool = ThreadPoolExecutor(4)
+        baseline = pool.submit(build_baseline.compile_objects, work / 'base', sdk)
         newer_foundation = pool.submit(compile_foundation, work, sdk, common + catalyst, desktop, run)
         swiftdata = pool.submit(compile_swiftdata, work, common, catalyst, run)
         missing_api = pool.submit(build_missing.compile_objects, work)
@@ -172,7 +180,7 @@ def compile_all(work, *, mobile=False, diagnostics=()):
     run(['clang', *desktop, '-c', 'aliases.s', '-o', 'aliases.o'])
     run(['clang', *desktop, '-c', SHIMS / 'subviews/Version.s', '-o', 'version.o'])
     objects = link_objects(work, mobile)
-    reexports = [f'-Wl,-reexport_library,{BASE}/rx/libswift{lib}.tbd' for lib in REEXPORTS]
+    reexports = [f'-Wl,-reexport_library,{BASE}/rx/libswift{lib}.tbd' for lib in REEXPORTS] if not mobile else []
     install_name = '/usr/lib/encorecompat.dylib'
     if mobile:
         objects.append(work / 'intents.o')
@@ -231,6 +239,7 @@ def compile_all(work, *, mobile=False, diagnostics=()):
             obj = work / (source.stem + '.o')
             run(['clang', *desktop, '-c', source, '-o', obj])
             objects.append(obj)
+        baseline.result()
         objects.extend(diagnostics)
         if mobile:
             missing = missing_api.result()
@@ -248,7 +257,7 @@ def compile_all(work, *, mobile=False, diagnostics=()):
         # these objects. Bind against the actual iOS 16 declarations so this
         # library also loads for a client that hasn't imported SwiftUI yet.
         declarations = Path(os.environ.get('ENCORE_IOS16_TBDS', str(Path(__file__).resolve().parent.parent / 'build/sdk131/ios16_tbds'))).resolve()
-        for framework in ('SwiftUI', 'UIKit', 'WidgetKit', 'StoreKit', 'libswiftUIKit.dylib', 'libswiftNetwork.dylib'):
+        for framework in ('SwiftUI', 'UIKit', 'WidgetKit', 'StoreKit', 'libswiftNetwork.dylib', 'libswiftUIKit.dylib'):
             name = framework + '.tbd'
             source = (declarations / name).read_text()
             swift = framework.endswith('.dylib')
@@ -259,13 +268,22 @@ def compile_all(work, *, mobile=False, diagnostics=()):
             declaration = work / name
             declaration.write_text(source.replace('arm64-ios', 'arm64-macos'))
             if swift:
-                reexports = [flag for flag in reexports if not flag.endswith('/' + name)]
                 reexports.append(f'-Wl,-reexport_library,{declaration}')
             else:
                 objects.append(declaration)
-        for overlay in ('HealthKit', 'PhotosUI'):
+        for overlay in ('CoreGraphics', 'HealthKit', 'PhotosUI'):
             decl = work / f'libswift{overlay}.tbd'
-            decl.write_text((BASE / 'rx/libswiftUIKit.tbd').read_text().replace('libswiftUIKit', 'libswift' + overlay))
+            # These overlays are re-exported by install name only.
+            decl.write_text(f"""--- !tapi-tbd
+tbd-version: 4
+targets: [ arm64-macos ]
+install-name: '/usr/lib/swift/libswift{overlay}.dylib'
+current-version: 1.0.0
+exports:
+  - targets: [ arm64-macos ]
+    symbols: [ _encore_reexport_dummy ]
+...
+""")
             reexports.append(f'-Wl,-reexport_library,{decl}')
     run(['clang', '-target', 'arm64-apple-macosx14.0', '-mcpu=apple-a9', '-isysroot', sdk, '-F', frameworks,
          '-dynamiclib', '-install_name', install_name,
@@ -296,9 +314,9 @@ def compile_all(work, *, mobile=False, diagnostics=()):
     return result
 
 
-def absent_imports(listing):
+def absent_imports(listing, folder=ROOT / 'build/sdk131/ios16_tbds'):
     """Mandatory imports that iOS 16 does not have in the library they are bound to. One of them keeps every app from launching."""
-    folder, names = ROOT / 'build/sdk131/ios16_tbds', {}
+    names = {}
 
     def exported(library):
         if library not in names:

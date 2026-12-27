@@ -59,7 +59,7 @@ def resolve(shims, baseline, work, *, mobile=False):
     for name in ['views.o', 'ext.o']:
         symbols.extend(subprocess.check_output(['nm', '-gjU', work / name], text=True).splitlines())
     symbols.extend(re.findall(r'__asm__\("([^"]+)"\)', (shims / 'subviews/Traits.c').read_text()))
-    stubs = (baseline / 'encorecompat/stubs.s').read_text()
+    stubs = '' if mobile else (baseline / 'encorecompat/stubs.s').read_text()
     mobile_targets = set((shims / 'mobile/ui-imports.txt').read_text().split()) if mobile else set()
     aliases = []
     for symbol in symbols:
