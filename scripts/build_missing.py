@@ -266,6 +266,13 @@ def compile_objects(work, modern=False):
                 '-Xfrontend', '-module-abi-name', '-Xfrontend', 'Swift', '-emit-object', *sources, '-o', 'Int128.o'])
         objects.append(work / 'Int128.o')
         pending.append(compilers.submit(numbers))
+        def duration():
+            run(['-Onone' if a == '-O' else a for a in swift] + desk + checks_off
+                + ['-suppress-warnings', '-module-name', 'EncoreDuration',
+                   '-Xfrontend', '-module-abi-name', '-Xfrontend', 'Swift',
+                   '-emit-object', ROOT / 'shims/older15/runtime/Duration16.swift', '-o', 'Duration.o'])
+        objects.append(work / 'Duration.o')
+        pending.append(compilers.submit(duration))
         sw('EncoreStoreKitMore', ['storeui/StoreKitMore.swift'], 'storekit-more.o', 'StoreKit', extra=checks_off + overlay_off)
         c('swiftui/Symbols.s', clang + desk, False, name='swiftui-symbols.o')
         c('swiftui/Styles.s', clang + desk, False, name='swiftui-styles.o')

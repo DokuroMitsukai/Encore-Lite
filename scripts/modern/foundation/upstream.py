@@ -51,6 +51,10 @@ def patch(text):
                   'internal', text)
     text = text.replace('private static let nextID = Atomic<UInt>(0)', 'private static let nextID = _EncoreAtomicCounter()')
     text = text.replace('Self.nextID.wrappingAdd(1, ordering: .relaxed).oldValue', 'Self.nextID.next()')
+    # Interpolating a parameterized existential needs extended existential metadata, which iOS 15's runtime lacks.
+    text = text.replace(
+        '        return "\\(_typeName(Self.self))(variable: (\\(variableDesc.joined(separator: ", "))), expression: \\(expression))"',
+        '        return "\\(_typeName(Self.self))(variable: (\\(variableDesc.joined(separator: ", "))))"')
     return text
 
 

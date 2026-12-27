@@ -79,20 +79,26 @@ def compile_foundation(work, sdk, flags, desktop, run):
     # This type shadows the SDK's nested name, so it is compiled into its own
     # object; the rest of the seam keeps referring to the SDK type.
     ab_source = SHIMS / 'older15/foundation/AttributeRunBoundaries16.swift'
+    duration_source = SHIMS / 'older15/foundation/DurationFormat16.swift'
+    separately = {ab_source, duration_source}
     run(seam.swift_flags(Path(sdk)) + ['-D', 'ENCORE_IOS15', '-emit-object',
                                       *sorted(seam.SEAM_SOURCES.glob('*.swift')),
-                                      *(p for p in older if p != ab_source), *upstream, '-o', port])
+                                      *(p for p in older if p not in separately), *upstream, '-o', port])
     target_platform(port)
     ab = work / 'foundation-ab.o'
     run(seam.swift_flags(Path(sdk)) + ['-D', 'ENCORE_IOS15', '-emit-object', ab_source, '-o', ab])
     target_platform(ab)
+    duration = work / 'foundation-duration.o'
+    run(seam.swift_flags(Path(sdk)) + ['-D', 'ENCORE_IOS15', '-emit-object', duration_source, '-o', duration])
+    target_platform(duration)
     wanted = (SHIMS / 'mobile/foundation.txt').read_text().split()
     text, aliased, _ = seam.make_aliases(port, wanted)
     ab_text, _, _ = seam.make_aliases(ab, wanted)
-    (work / 'foundation-names.s').write_text(text + ab_text)
+    duration_text, _, _ = seam.make_aliases(duration, wanted)
+    (work / 'foundation-names.s').write_text(text + ab_text + duration_text)
     run(['clang', *desktop, '-c', 'foundation-names.s', '-o', 'foundation-names.o'])
-    (work / 'foundation.unexport').write_text(
-        '\n'.join(sorted((set(seam.nm_defined(port)) | set(seam.nm_defined(ab))) - set(wanted))) + '\n')
+    defined = set(seam.nm_defined(port)) | set(seam.nm_defined(ab)) | set(seam.nm_defined(duration))
+    (work / 'foundation.unexport').write_text('\n'.join(sorted(defined - set(wanted))) + '\n')
     # TipKit, which iOS 16 lacks altogether: the backport of scripts/build_tipkit.py against that same Predicate.
     run(seam.swift_flags(Path(sdk)) + ['-emit-module', '-emit-module-path', seam.MODULE + '.swiftmodule', *upstream,
                                        *[seam.SEAM_SOURCES / name for name in ('PredicateSupport.swift', 'PredicateCodableConfiguration.swift')]])
@@ -108,7 +114,7 @@ def compile_foundation(work, sdk, flags, desktop, run):
          port, '-o', 'foundation-unique.o'])
     descriptors = work / 'foundation-key-descriptors.o'
     run(['clang', *desktop, '-c', SHIMS / 'older15/foundation/AttributedStringKeyDescriptors.s', '-o', descriptors])
-    return [work / 'foundation-unique.o', work / 'foundation-names.o', work / 'tipkit.o', descriptors, ab]
+    return [work / 'foundation-unique.o', work / 'foundation-names.o', work / 'tipkit.o', descriptors, ab, duration]
 
 
 def compile_swiftdata(work, common, catalyst, run):
