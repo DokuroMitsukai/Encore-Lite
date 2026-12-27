@@ -80,7 +80,8 @@ def compile_foundation(work, sdk, flags, desktop, run):
     # object; the rest of the seam keeps referring to the SDK type.
     ab_source = SHIMS / 'older15/foundation/AttributeRunBoundaries16.swift'
     duration_source = SHIMS / 'older15/foundation/DurationFormat16.swift'
-    separately = {ab_source, duration_source}
+    options_source = SHIMS / 'older15/foundation/LocalizationOptions16.swift'
+    separately = {ab_source, duration_source, options_source}
     run(seam.swift_flags(Path(sdk)) + ['-D', 'ENCORE_IOS15', '-emit-object',
                                       *sorted(seam.SEAM_SOURCES.glob('*.swift')),
                                       *(p for p in older if p not in separately), *upstream, '-o', port])
@@ -91,13 +92,18 @@ def compile_foundation(work, sdk, flags, desktop, run):
     duration = work / 'foundation-duration.o'
     run(seam.swift_flags(Path(sdk)) + ['-D', 'ENCORE_IOS15', '-emit-object', duration_source, '-o', duration])
     target_platform(duration)
+    options = work / 'foundation-localization.o'
+    run(seam.swift_flags(Path(sdk)) + ['-D', 'ENCORE_IOS15', '-emit-object', options_source, '-o', options])
+    target_platform(options)
     wanted = (SHIMS / 'mobile/foundation.txt').read_text().split()
     text, aliased, _ = seam.make_aliases(port, wanted)
     ab_text, _, _ = seam.make_aliases(ab, wanted)
     duration_text, _, _ = seam.make_aliases(duration, wanted)
-    (work / 'foundation-names.s').write_text(text + ab_text + duration_text)
+    options_text, _, _ = seam.make_aliases(options, wanted)
+    (work / 'foundation-names.s').write_text(text + ab_text + duration_text + options_text)
     run(['clang', *desktop, '-c', 'foundation-names.s', '-o', 'foundation-names.o'])
-    defined = set(seam.nm_defined(port)) | set(seam.nm_defined(ab)) | set(seam.nm_defined(duration))
+    defined = (set(seam.nm_defined(port)) | set(seam.nm_defined(ab))
+               | set(seam.nm_defined(duration)) | set(seam.nm_defined(options)))
     (work / 'foundation.unexport').write_text('\n'.join(sorted(defined - set(wanted))) + '\n')
     # TipKit, which iOS 16 lacks altogether: the backport of scripts/build_tipkit.py against that same Predicate.
     run(seam.swift_flags(Path(sdk)) + ['-emit-module', '-emit-module-path', seam.MODULE + '.swiftmodule', *upstream,
@@ -114,7 +120,7 @@ def compile_foundation(work, sdk, flags, desktop, run):
          port, '-o', 'foundation-unique.o'])
     descriptors = work / 'foundation-key-descriptors.o'
     run(['clang', *desktop, '-c', SHIMS / 'older15/foundation/AttributedStringKeyDescriptors.s', '-o', descriptors])
-    return [work / 'foundation-unique.o', work / 'foundation-names.o', work / 'tipkit.o', descriptors, ab, duration]
+    return [work / 'foundation-unique.o', work / 'foundation-names.o', work / 'tipkit.o', descriptors, ab, duration, options]
 
 
 def compile_swiftdata(work, common, catalyst, run):
@@ -341,14 +347,45 @@ exports:
     return result
 
 
+_provider_files = {}
+
+
+def _provider_leaf(install_name):
+    base = install_name.rsplit('/', 1)[-1]
+    if base.endswith('.dylib'):
+        base = base[:-6]
+        if '.' in base:
+            base = base.split('.', 1)[0]
+    return base
+
+
+def provider_declaration(folder, library):
+    """The .tbd for an nm provider name, including versioned /usr/lib names."""
+    folder = Path(folder)
+    for suffix in ('.tbd', '.dylib.tbd'):
+        candidate = folder / (library + suffix)
+        if candidate.exists():
+            return candidate
+    key = str(folder)
+    if key not in _provider_files:
+        index = {}
+        for path in sorted(folder.glob('*.tbd')):
+            text = path.read_text(errors='ignore')
+            match = re.search(r"install-name:\s*'([^']+)'", text)
+            if match:
+                index.setdefault(_provider_leaf(match.group(1)), path)
+        _provider_files[key] = index
+    return _provider_files[key].get(library)
+
+
 def absent_imports(listing, folder=ROOT / 'build/sdk131/ios16_tbds'):
     """Mandatory imports that iOS 16 does not have in the library they are bound to. One of them keeps every app from launching."""
     names = {}
 
     def exported(library):
         if library not in names:
-            files = [f for f in (folder / (library + '.tbd'), folder / (library + '.dylib.tbd')) if f.exists()]
-            text = files[0].read_text() if files else ''
+            file = provider_declaration(folder, library)
+            text = file.read_text(errors='ignore') if file else ''
             names[library] = set()      # libraries can re-export each other
             names[library] = set(re.findall(r'[\w$.]+', text))
             for listed in re.findall(r'reexported-libraries:.*?libraries:\s*\[(.*?)\]', text, re.S):

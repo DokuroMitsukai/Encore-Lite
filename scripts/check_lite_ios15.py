@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 import subprocess
 
-from build_local_compat import ROOT, absent_imports
+from build_local_compat import ROOT, absent_imports, provider_declaration
 
 out = ROOT / 'build/mobile'
 folder = ROOT / 'build/ios15/19G71/tbds'
@@ -13,8 +13,7 @@ if not (folder / 'SwiftUI.tbd').is_file():
 listing = subprocess.check_output(['nm', '-m', out / 'EncoreApps16.dylib'], text=True)
 missing = sorted(absent_imports(listing, folder))
 providers = set(re.findall(r'\(undefined\) external \S+ \(from ([^)]*)\)', listing))
-unknown = sorted(lib for lib in providers if not any(
-    (folder / (lib + suffix)).exists() for suffix in ('.tbd', '.dylib.tbd')))
+unknown = sorted(lib for lib in providers if provider_declaration(folder, lib) is None)
 counts = Counter(line.rsplit(' ', 1)[1] for line in missing)
 summary = [f'{len(missing)} mandatory imports missing from known iOS 15.6 providers',
            *[f'{provider} {count}' for provider, count in counts.most_common()],

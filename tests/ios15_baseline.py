@@ -31,6 +31,16 @@ class BaselineTests(unittest.TestCase):
 (undefined) external _unchecked (from Other)'''
             self.assertEqual(base.absent_imports(listing, folder), ['_absent (UIKit)'])
 
+    def test_versioned_provider_imports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / 'libicucore.A.dylib.tbd').write_text(
+                "install-name: '/usr/lib/libicucore.A.dylib'\nsymbols: [ _present ]")
+            listing = '''(undefined) external _present (from libicucore)
+(undefined) external _absent (from libicucore)'''
+            self.assertEqual(base.absent_imports(listing, folder), ['_absent (libicucore)'])
+            self.assertEqual(base.provider_declaration(folder, 'libicucore').name, 'libicucore.A.dylib.tbd')
+
 
 if __name__ == '__main__':
     unittest.main()

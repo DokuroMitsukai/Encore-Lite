@@ -32,8 +32,14 @@ def exports(cache, path, seen=None):
     return names
 
 
+EXTRA_LIBRARIES = {
+    '/usr/lib/libSystem.B.dylib', '/usr/lib/libc++.1.dylib',
+    '/usr/lib/libobjc.A.dylib', '/usr/lib/libicucore.A.dylib',
+}
+
+
 def wanted(path):
-    if path.startswith('/usr/lib/swift/'):
+    if path in EXTRA_LIBRARIES or path.startswith('/usr/lib/swift/'):
         return True
     parts = path.split('/')
     return (path.startswith(('/System/Library/Frameworks/', '/System/Library/PrivateFrameworks/'))

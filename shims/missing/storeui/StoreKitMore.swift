@@ -28,7 +28,6 @@ extension Product {
 extension Product.SubscriptionInfo { public var winBackOffers: [Product.SubscriptionOffer] { [] } }
 extension Product.SubscriptionOffer.OfferType { public static var winBack: Product.SubscriptionOffer.OfferType { .init(rawValue: "winBack") } }
 extension StoreKit.Transaction.OfferType { public static var winBack: StoreKit.Transaction.OfferType { .init(rawValue: 4) } }
-extension Message.Reason { public static var winBackOffer: Message.Reason { .init(rawValue: 3) } }
 extension Product.PurchaseOption { public static func winBackOffer(_ offer: Product.SubscriptionOffer) -> Product.PurchaseOption { .quantity(1) } }
 
 extension Product.SubscriptionInfo.Status {
