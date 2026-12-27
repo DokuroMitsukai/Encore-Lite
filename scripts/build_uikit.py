@@ -127,14 +127,14 @@ def build(probes):
         run('clang', '-Wall', '-Werror', TESTS / 'Registration.m', '-lobjc', '-o', work / 'test-registration')
         run(work / 'test-registration')
         plugin = work / (NAME + '.dylib')
-        compile_ios(SOURCE / (NAME + '.m'), plugin, '16.0',
+        compile_ios(SOURCE / (NAME + '.m'), plugin, '15.6',
                     ['-dynamiclib', '-install_name', '@rpath/' + plugin.name])
         sign(plugin)
         config = NAME + '.plist'
         shutil.copyfile(SOURCE / config, work / config)
         run('plutil', '-lint', work / config)
         if probes:
-            ids = [make_probe(work, v) for v in (16, 17, 18)]
+            ids = [make_probe(work, v) for v in (15, 16, 17, 18)]
             # Neither of these later installs is listed in the scoped filter.
             make_probe(work, '17.5')
             make_probe(work, 26)

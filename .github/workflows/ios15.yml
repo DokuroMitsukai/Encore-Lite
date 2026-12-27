@@ -1,0 +1,39 @@
+name: iPhone X iOS 15.6
+on:
+  workflow_dispatch:
+  push:
+    branches: [ios15-baseline]
+permissions:
+  contents: read
+jobs:
+  uikit:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tests/ios15_selectors.py
+      - run: python3 scripts/build_uikit.py --probes
+      - run: |
+          brew install ldid
+          bash tweak/app/build_app.sh
+          xcrun vtool -show-build build/app/EncoreLite.app/EncoreLite | grep 'minos 15.6'
+      - run: |
+          python3 scripts/gen_uikit_selectors.py
+          grep 'setNeedsUpdateOfSupportedInterfaceOrientations' shims/mobile/UIKitSelectorTable.inc
+          EXTRA_SDK="$(xcrun --sdk iphoneos --show-sdk-path)" python3 scripts/gen_newer_selectors.py
+          git diff --stat
+  baseline:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install numpy
+      - run: python3 tests/ios15_cache.py
+      - run: bash scripts/ios15_baseline.sh

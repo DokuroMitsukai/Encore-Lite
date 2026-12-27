@@ -7,6 +7,14 @@ import tempfile
 import sys
 import build_local_compat as base
 
+missing_inputs = base.missing_mobile_inputs()
+if missing_inputs:
+    raise SystemExit(f'Missing {len(missing_inputs)} local mobile build inputs\n' +
+                     '\n'.join(str(path) for path in missing_inputs))
+if sys.argv[1:] == ['--check-inputs']:
+    print('Local mobile baseline present')
+    sys.exit(0)
+
 OUT = base.ROOT / 'build/mobile'
 OUT.mkdir(parents=True, exist_ok=True)
 with tempfile.TemporaryDirectory(dir=OUT) as tmp:

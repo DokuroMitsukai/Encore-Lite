@@ -1,5 +1,10 @@
 # Encore-Lite
 
+**iOS 15 fork in development.** The first target is an iPhone X on iOS 15.6 (19G71) with Dopamine RootHide.
+The [build notes](docs/IOS15.md) cover the standalone checks. There is no installable iOS 15 package yet.
+
+## Upstream iOS 16 project
+
 Run App Store apps that require iOS 17 or 18 on a jailbroken iPhone or iPad with iOS 16.
 
 An app's binaries are rewritten so that the APIs iOS 16 lacks come from shared compatibility libraries. Drivers, the

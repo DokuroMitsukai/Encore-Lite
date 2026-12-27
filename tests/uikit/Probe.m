@@ -26,6 +26,7 @@ static NSDictionary *providers(void) {
         @"+NSAttributedString":@"attributedStringWithAttachment:attributes:",
         @"NSAttributedString":@"prefersRTFDInRange:",
         @"+UIView":@"animateWithSpringDuration:bounce:initialSpringVelocity:delay:options:animations:completion:",
+        @"UIViewController":@"setNeedsUpdateOfSupportedInterfaceOrientations",
         @"UIControl":@"performPrimaryAction",
         @"UISpringTimingParameters":@"initWithDuration:bounce: initWithDuration:bounce:initialVelocity:",
         @"+UIFeedbackGenerator":@"feedbackGeneratorForView:",
@@ -60,6 +61,7 @@ static NSDictionary *providers(void) {
 
 static NSDictionary *exerciseControls(void) {
     NSMutableDictionary *checks = [NSMutableDictionary dictionary];
+    [[UIViewController new] setNeedsUpdateOfSupportedInterfaceOrientations];
     UIScrollView *scroll = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
     scroll.contentSize = CGSizeMake(100, 500);
     scroll.contentOffset = CGPointMake(0, 125);
@@ -125,7 +127,7 @@ static NSDictionary *exerciseControls(void) {
 @implementation EncoreProbe
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
     NSDictionary *methods = providers();
-    BOOL positive = PROBE_MINIMUM >= 17;
+    BOOL positive = PROBE_MINIMUM >= 16 && PROBE_MINIMUM <= 18;
     BOOL ok = [methods.allValues containsObject:@"EncoreUIKit16.dylib"] == positive &&
         ![provider(UIView.class, @"setNeedsLayout") isEqual:@"EncoreUIKit16.dylib"];
     NSDictionary *checks = @{};

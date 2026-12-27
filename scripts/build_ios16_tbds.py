@@ -43,12 +43,13 @@ def wanted(path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--cache', type=Path, default=CACHE)
+    ap.add_argument('--out', type=Path, default=OUT, help='Separate output directory for each host release')
     args = ap.parse_args()
     cache = dsc.Cache(str(args.cache))
-    OUT.mkdir(parents=True, exist_ok=True)
+    args.out.mkdir(parents=True, exist_ok=True)
     written = 0
     for path in sorted(cache.by_path):
-        target = OUT / (path.rsplit('/', 1)[-1] + '.tbd')
+        target = args.out / (path.rsplit('/', 1)[-1] + '.tbd')
         if not wanted(path) or target.exists():
             continue
         names = sorted(exports(cache, path))
@@ -58,7 +59,7 @@ def main():
                           "  - targets: [ arm64-ios ]\n    symbols: [ %s ]\n...\n"
                           % (path, ', '.join("'%s'" % n for n in names)))
         written += 1
-    print('wrote %d stubs into %s' % (written, OUT))
+    print('wrote %d stubs into %s' % (written, args.out))
 
 
 if __name__ == '__main__':

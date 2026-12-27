@@ -41,6 +41,27 @@ base/transitions/tr.o base/transitions/alias.o base/placeholder/ph.o base/placeh
 """.split()
 
 
+REEXPORTS = ('Network', 'UIKit', 'CoreGraphics')
+
+
+def link_objects(work, mobile):
+    objects = [LOCAL / f if f.startswith('base/') else work / f for f in OBJECTS]
+    if mobile:
+        # Mobile supplies its own implementations and uses the system PhotosUI types.
+        replaced = {'override.o', 'sync.o', 'financekit.o', 'marketplace.o', 'ai_next_thunk.o'}
+        generated = {BASE / 'uishim/uikit_shim.o': work / 'traits.o',
+                     BASE / 'lazystate/ls.o': work / 'ls.o'}
+        objects = [generated.get(o, o) for o in objects
+                   if o.name not in replaced and o.parent.name != 'photosui']
+    return objects + [work / 'version.o']
+
+
+def missing_mobile_inputs():
+    inputs = [obj for obj in link_objects(ROOT / 'build/mobile', True) if BASE in obj.parents]
+    inputs += [BASE / 'encorecompat/stubs.s', *(BASE / f'rx/libswift{lib}.tbd' for lib in REEXPORTS)]
+    return [path.relative_to(ROOT) for path in inputs if not path.is_file()]
+
+
 def compile_foundation(work, sdk, flags, desktop, run):
     # Foundation's Swift API newer than iOS 16 (Predicate and #Predicate, attributed and discrete format styles, sort
     # descriptors over key paths): the port EncoreModern16 uses, under Apple's mangled names (mobile/foundation.txt).
@@ -150,24 +171,17 @@ def compile_all(work, *, mobile=False, diagnostics=()):
             for i, pair in enumerate(widget_names) if pair.strip()))
     run(['clang', *desktop, '-c', 'aliases.s', '-o', 'aliases.o'])
     run(['clang', *desktop, '-c', SHIMS / 'subviews/Version.s', '-o', 'version.o'])
-    objects = [LOCAL / f if f.startswith('base/') else work / f for f in OBJECTS] + [work / 'version.o']
-    reexports = [f'-Wl,-reexport_library,{BASE}/rx/libswift{lib}.tbd' for lib in ['Network', 'UIKit', 'CoreGraphics']]
+    objects = link_objects(work, mobile)
+    reexports = [f'-Wl,-reexport_library,{BASE}/rx/libswift{lib}.tbd' for lib in REEXPORTS]
     install_name = '/usr/lib/encorecompat.dylib'
     if mobile:
-        # Avoid the other app's placeholder exports and application-specific overrides.
-        objects = [o for o in objects if o.name not in ('override.o', 'sync.o', 'financekit.o', 'marketplace.o',
-                                                          'ai_next_thunk.o')]  # replaced by shims/mobile/AsyncIterator*
-        # Its picker types would stand beside iOS 16's own, which SwiftUI's PhotosPicker takes.
-        objects = [o for o in objects if o.parent.name != 'photosui']
         objects.append(work / 'intents.o')
         traits = SHIMS / 'trait-storage'
         run(common + desktop + ['-module-name', 'UIKit', '-import-objc-header', traits / 'Traits.h',
                                 '-emit-object', traits / 'Traits.swift', '-o', 'traits.o'])
-        objects = [work / 'traits.o' if obj == BASE / 'uishim/uikit_shim.o' else obj for obj in objects]
         run(common + catalyst + ['-module-name', 'EncoreLazyState', '-emit-object',
                                  SHIMS / 'lazystate/LazyState.swift', '-o', 'ls.o'])
         target_platform(work / 'ls.o')
-        objects = [work / 'ls.o' if obj == BASE / 'lazystate/ls.o' else obj for obj in objects]
         run(common + desktop + ['-module-name', 'EncoreWidgets', '-emit-object',
                                 SHIMS / 'widgets/Widgets.swift', '-o', 'widgets.o'])
         objects.append(work / 'widgets.o')

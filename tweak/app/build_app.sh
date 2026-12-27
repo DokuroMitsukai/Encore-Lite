@@ -5,14 +5,12 @@ cd "$(dirname "$0")/../.."
 HERE=tweak/app
 OUT=build/app
 APP="$OUT/EncoreLite.app"
-SDK=$(xcrun --show-sdk-path)
+SDK=$(xcrun --sdk iphoneos --show-sdk-path)
 rm -rf "$APP"; mkdir -p "$APP"
 
-clang -target arm64-apple-ios16.0-macabi -isysroot "$SDK" -mcpu=apple-a9 -fobjc-arc -O2 -Wall \
-  -iframework "$SDK/System/iOSSupport/System/Library/Frameworks" -isystem "$SDK/System/iOSSupport/usr/include" \
+xcrun --sdk iphoneos clang -target arm64-apple-ios15.6 -Werror=unguarded-availability-new -isysroot "$SDK" -mcpu=apple-a9 -fobjc-arc -O2 -Wall \
   -framework UIKit -framework Foundation -framework CoreGraphics -framework UserNotifications -framework WebKit -lz \
   "$HERE/EncoreLite.m" "$HERE/DecryptDay.m" "$HERE/Install.m" -o "$APP/EncoreLite"
-python3 -I -c "import sys; from pathlib import Path; sys.path.insert(0,'scripts'); from apple_platform import target_platform; target_platform(Path('$APP/EncoreLite'), device=True)"
 
 cp "$HERE/Info.plist" "$APP/Info.plist"
 for f in AppIcon60x60@2x AppIcon60x60@3x mark@2x mark@3x; do cp "$HERE/icons/$f.png" "$APP/$f.png"; done
