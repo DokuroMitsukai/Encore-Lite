@@ -3,12 +3,51 @@
 #pragma once
 #include <dlfcn.h>
 #include <fcntl.h>
+#include <mach-o/loader.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 
 typedef void (*EncoreHookFunction)(void *target, void *replacement, void **original);
+
+static inline int encoreExecutablePointer(const void *address) {
+    Dl_info info;
+    if (!dladdr(address, &info) || !info.dli_fbase) return 0;
+    const struct mach_header_64 *header = (const struct mach_header_64 *)info.dli_fbase;
+    if (header->magic != MH_MAGIC_64) return 0;
+    const struct load_command *commands = (const struct load_command *)(header + 1);
+    uintptr_t slide = 0;
+    int haveText = 0;
+    for (uint32_t i = 0; i < header->ncmds; i++) {
+        const struct load_command *command = (const struct load_command *)((const uint8_t *)commands + 0);
+        if (command->cmd == LC_SEGMENT_64) {
+            const struct segment_command_64 *segment = (const struct segment_command_64 *)commands;
+            if (!strcmp(segment->segname, "__TEXT")) {
+                slide = (uintptr_t)info.dli_fbase - (uintptr_t)segment->vmaddr;
+                haveText = 1;
+                break;
+            }
+        }
+        commands = (const struct load_command *)((const uint8_t *)commands + command->cmdsize);
+    }
+    if (!haveText) return 0;
+    commands = (const struct load_command *)(header + 1);
+    for (uint32_t i = 0; i < header->ncmds; i++) {
+        const struct load_command *command = commands;
+        if (command->cmdsize < sizeof(struct load_command)) return 0;
+        if (command->cmd == LC_SEGMENT_64) {
+            const struct segment_command_64 *segment = (const struct segment_command_64 *)command;
+            uintptr_t start = (uintptr_t)segment->vmaddr + slide;
+            uintptr_t value = (uintptr_t)address;
+            if (value >= start && value < start + (uintptr_t)segment->vmsize)
+                return (segment->initprot & 4) != 0;      // VM_PROT_EXECUTE
+        }
+        commands = (const struct load_command *)((const uint8_t *)commands + command->cmdsize);
+    }
+    return 0;
+}
 
 static inline void *encoreOpenHookLibrary(const char *root) {
     static const char *const names[] = {"libellekit.dylib", "libsubstrate.dylib"};      // the second: what other hook libraries answer to
@@ -23,7 +62,9 @@ static inline void *encoreOpenHookLibrary(const char *root) {
 
 static inline EncoreHookFunction encoreHookFunction(void) {
     static EncoreHookFunction found;
-    if (found) return found;
+    static int checked;
+    if (checked) return found;
+    checked = 1;
     if (!access("/private/var/tmp/encore-no-hooks", F_OK)) return NULL;     // diagnostic: as in an app without tweak injection
     void *kit = encoreOpenHookLibrary("");
     if (!kit) kit = encoreOpenHookLibrary("/var/jb");
@@ -40,7 +81,9 @@ static inline EncoreHookFunction encoreHookFunction(void) {
             kit = encoreOpenHookLibrary(root);
         }
     }
-    // Loaded already, whatever its name is.
-    found = (EncoreHookFunction)(kit ? dlsym(kit, "MSHookFunction") : dlsym(RTLD_DEFAULT, "MSHookFunction"));
+    // Loaded already, whatever its name is. On some jailbreaks the symbol resolves
+    // to a data pointer, which cannot be called; leave hooks off in that case.
+    void *candidate = kit ? dlsym(kit, "MSHookFunction") : dlsym(RTLD_DEFAULT, "MSHookFunction");
+    if (candidate && encoreExecutablePointer(candidate)) found = (EncoreHookFunction)candidate;
     return found;
 }
