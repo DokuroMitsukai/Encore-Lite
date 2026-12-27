@@ -283,7 +283,8 @@ def compile_objects(work, modern=False):
         c('swiftui/UIKitGaps.m')
         (work / 'swiftui-aliases.s').write_text(''.join(
             '.globl %s\n.set %s, %s\n' % (t, t, s) for t, s in
-            (line.split() for line in (SRC / 'swiftui/aliases.txt').read_text().splitlines() if line.strip())))
+            (line.split() for line in (SRC / 'swiftui/aliases.txt').read_text().splitlines()
+             if line.strip() and '6Charts' not in line)))
         run(clang + desk + ['-c', 'swiftui-aliases.s', '-o', 'swiftui-aliases.o'])
         objects.append(work / 'swiftui-aliases.o')
 
