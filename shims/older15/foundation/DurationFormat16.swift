@@ -5,8 +5,8 @@ import Foundation
 
 extension Duration {
     public struct TimeFormatStyle: FormatStyle, Sendable {
-        public struct Pattern: Sendable {
-            enum Fields: Sendable {
+        public struct Pattern: Hashable, Codable, Sendable {
+            enum Fields: Hashable, Codable, Sendable {
                 case hourMinute(roundSeconds: FloatingPointRoundingRule)
                 case hourMinuteSecond(fractionalSecondsLength: Int, roundFractionalSeconds: FloatingPointRoundingRule)
                 case minuteSecond(fractionalSecondsLength: Int, roundFractionalSeconds: FloatingPointRoundingRule)
@@ -45,7 +45,6 @@ extension Duration {
             }
         }
 
-        @dynamicMemberLookup
         public struct Attributed: FormatStyle, Sendable {
             var pattern: Pattern
             var locale: Locale
@@ -56,10 +55,10 @@ extension Duration {
             }
 
             public func format(_ value: Duration) -> AttributedString {
-                AttributedString(TimeFormatStyle(pattern: pattern, locale: locale).format(value))
+                AttributedString(Duration.EncoreFoundationSeam::TimeFormatStyle(pattern: pattern, locale: locale).format(value))
             }
 
-            public func locale(_ locale: Locale) -> Attributed {
+            public func locale(_ locale: Locale) -> Self {
                 var copy = self
                 copy.locale = locale
                 return copy
@@ -134,7 +133,7 @@ extension Duration {
             return isNegative ? "-" + text : text
         }
 
-        public func locale(_ locale: Locale) -> TimeFormatStyle {
+        public func locale(_ locale: Locale) -> Self {
             var copy = self
             copy.locale = locale
             return copy
@@ -142,8 +141,8 @@ extension Duration {
     }
 
     public struct UnitsFormatStyle: FormatStyle, Sendable {
-        public struct UnitWidth: Hashable, Sendable {
-            enum Kind: Int, Sendable { case wide, abbreviated, condensedAbbreviated, narrow }
+        public struct UnitWidth: Codable, Hashable, Sendable {
+            enum Kind: Int, Codable, Hashable, Sendable { case wide, abbreviated, condensedAbbreviated, narrow }
             var kind: Kind
             private init(_ kind: Kind) { self.kind = kind }
             public static var wide: UnitWidth { .init(.wide) }
@@ -152,8 +151,8 @@ extension Duration {
             public static var narrow: UnitWidth { .init(.narrow) }
         }
 
-        public struct Unit: Hashable, Sendable {
-            enum Kind: Int, CaseIterable, Sendable {
+        public struct Unit: Codable, Hashable, Sendable {
+            enum Kind: Int, Codable, Hashable, CaseIterable, Sendable {
                 case weeks, days, hours, minutes, seconds, milliseconds, microseconds, nanoseconds
             }
             var kind: Kind
@@ -181,14 +180,14 @@ extension Duration {
             }
         }
 
-        public struct ZeroValueUnitsDisplayStrategy: Hashable, Sendable {
+        public struct ZeroValueUnitsDisplayStrategy: Codable, Hashable, Sendable {
             var length: Int
             private init(length: Int) { self.length = length }
             public static var hide: ZeroValueUnitsDisplayStrategy { .init(length: 0) }
             public static func show(length: Int) -> ZeroValueUnitsDisplayStrategy { .init(length: length) }
         }
 
-        public struct FractionalPartDisplayStrategy: Sendable {
+        public struct FractionalPartDisplayStrategy: Codable, Hashable, Sendable {
             public var minimumLength: Int
             public var maximumLength: Int
             public var roundingRule: FloatingPointRoundingRule
@@ -206,15 +205,14 @@ extension Duration {
             public static var hide: FractionalPartDisplayStrategy { .init() }
         }
 
-        @dynamicMemberLookup
         public struct Attributed: FormatStyle, Sendable {
-            var style: UnitsFormatStyle
-            init(style: UnitsFormatStyle) { self.style = style }
+            var style: Duration.EncoreFoundationSeam::UnitsFormatStyle
+            init(style: Duration.EncoreFoundationSeam::UnitsFormatStyle) { self.style = style }
             public func format(_ value: Duration) -> AttributedString {
                 AttributedString(style.format(value))
             }
-            public func locale(_ locale: Locale) -> Attributed {
-                Attributed(style: style.locale(locale))
+            public func locale(_ locale: Locale) -> Self {
+                Self(style: style.locale(locale))
             }
         }
 
@@ -249,7 +247,6 @@ extension Duration {
             let hasSubsecond = smallest.kind == .milliseconds || smallest.kind == .microseconds || smallest.kind == .nanoseconds
             if !hasSubsecond && smallest.kind == .seconds && fractionalPartDisplay.maximumLength == 0 {
                 let formatter = DateComponentsFormatter()
-                formatter.locale = locale
                 var units: NSCalendar.Unit = []
                 for unit in ordered {
                     switch unit.kind {
@@ -320,7 +317,6 @@ extension Duration {
             }
             if let measurement {
                 let formatter = MeasurementFormatter()
-                formatter.locale = locale
                 formatter.unitOptions = .providedUnit
                 formatter.unitStyle = style
                 let full = formatter.string(from: measurement)
@@ -335,7 +331,7 @@ extension Duration {
             return text.replacingOccurrences(of: number, with: "").trimmingCharacters(in: .whitespaces)
         }
 
-        public func locale(_ locale: Locale) -> UnitsFormatStyle {
+        public func locale(_ locale: Locale) -> Self {
             var copy = self
             copy.locale = locale
             return copy
