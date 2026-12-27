@@ -73,13 +73,12 @@ The genuine iOS 16 Foundation additions are compiled into the seam from
 `shims/older15/foundation/`: Locale component types (`Locale.Language`,
 `Locale.Region`, `Locale.Weekday` and the other code wrappers),
 `LocalizedStringResource`, `AttributedString.AttributeRunBoundaries`,
-`AttributedString.LocalizationOptions()`, and the three `AttributedStringKey`
-default properties. The filter methods in `AttributedStringViews.swift` avoid
-the new key requirements on this host; `AttributedStringKeyDescriptors.s`
-keeps the conformance metadata well-formed. 47 Duration format-style symbols
-remain as Foundation gaps (paired with the missing Swift `Duration` core
-symbols in libswiftCore), plus 1 `LocalizationOptions()` init symbol that was
-pending the latest build check.
+the three `AttributedStringKey` default properties. The filter methods in
+`AttributedStringViews.swift` avoid the new key requirements on this host;
+`AttributedStringKeyDescriptors.s` keeps the conformance metadata well-formed.
+48 Foundation imports remain: 47 Duration format-style symbols (paired with the
+missing Swift `Duration` core symbols in libswiftCore) and
+`AttributedString.LocalizationOptions.init()`.
 
 `python3 scripts/compare_foundation_ios15.py` classifies any remaining
 Foundation imports by whether iOS 15.6's Swift Foundation overlay provides
