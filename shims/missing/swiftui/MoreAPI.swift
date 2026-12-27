@@ -261,12 +261,12 @@ extension View {
             return files
         }, onCompletion, onCancellation)
     }
-#endif
     public func fileExporter<C: Collection>(isPresented: Binding<Bool>, documents: C, contentTypes: [UTType] = [],
                                             onCompletion: @escaping (Result<[URL], any Error>) -> Void, onCancellation: @escaping () -> Void = {}) -> some View where C.Element: ReferenceFileDocument {
         fileExporter(isPresented: isPresented, documents: documents, contentType: contentTypes.first ?? C.Element.writableContentTypes.first ?? .data, onCompletion: onCompletion)
     }
 }
+#endif
 
 // MARK: - Settings without a place on iOS 16
 
