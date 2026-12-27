@@ -107,6 +107,36 @@ _objc_release_x1:
     mov x0, x1
     b _objc_release
 
+.globl _objc_release_x2
+_objc_release_x2:
+    mov x0, x2
+    b _objc_release
+
+.globl _objc_release_x3
+_objc_release_x3:
+    mov x0, x3
+    b _objc_release
+
+.globl _objc_release_x4
+_objc_release_x4:
+    mov x0, x4
+    b _objc_release
+
+.globl _objc_release_x5
+_objc_release_x5:
+    mov x0, x5
+    b _objc_release
+
+.globl _objc_release_x6
+_objc_release_x6:
+    mov x0, x6
+    b _objc_release
+
+.globl _objc_release_x7
+_objc_release_x7:
+    mov x0, x7
+    b _objc_release
+
 .globl _objc_release_x8
 _objc_release_x8:
     mov x0, x8
