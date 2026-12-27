@@ -151,14 +151,13 @@ static NSDictionary *runProbe(void) {
     for (NSString *key in [result[@"smoke"] allKeys]) {
         [text appendFormat:@"  %@  %@\n", [result[@"smoke"][key] boolValue] ? @"OK" : @"FAIL", key];
     }
-    [text appendString:@"\nTap Share Result to send this report.\n"];
+    [text appendString:@"\nUse the share sheet to send this report.\n"];
 
     self.resultText = [text copy];
     self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
     UIViewController *controller = [UIViewController new];
     controller.view.backgroundColor = UIColor.blackColor;
-    CGRect bounds = controller.view.bounds;
-    UITextView *view = [[UITextView alloc] initWithFrame:CGRectMake(0, 0, bounds.size.width, bounds.size.height - 96)];
+    UITextView *view = [[UITextView alloc] initWithFrame:controller.view.bounds];
     view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     view.backgroundColor = UIColor.blackColor;
     view.textColor = ok ? UIColor.systemGreenColor : UIColor.systemRedColor;
@@ -168,19 +167,9 @@ static NSDictionary *runProbe(void) {
     view.textContainerInset = UIEdgeInsetsMake(48, 12, 24, 12);
     view.text = text;
     [controller.view addSubview:view];
-    UIButton *share = [UIButton buttonWithType:UIButtonTypeSystem];
-    share.frame = CGRectMake(20, bounds.size.height - 88, bounds.size.width - 40, 48);
-    share.autoresizingMask = UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleWidth;
-    share.backgroundColor = UIColor.systemBlueColor;
-    share.layer.cornerRadius = 10;
-    [share setTitle:@"Share Result" forState:UIControlStateNormal];
-    [share setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
-    share.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
-    [share addTarget:self action:@selector(shareResult) forControlEvents:UIControlEventTouchUpInside];
-    [controller.view addSubview:share];
     self.window.rootViewController = controller;
     [self.window makeKeyAndVisible];
-    // Offer the system share sheet immediately; dismissing it leaves the report and Share Result button.
+    // Present the system share sheet automatically once the window is on screen.
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         [self shareResult];
     });
