@@ -446,7 +446,9 @@ static void supplyAvailability(const struct mach_header_64 *mh, const char *path
             if (ref.lib_ordinal == l.marketplaceKit && !strcmp(name, MARKETPLACE_SCHEME))
                 api = (uintptr_t)&marketplaceScheme;
             if (ref.lib_ordinal == l.financeKit) api = financeAPI(name);
+#ifndef ENCORE_IOS15
             if (ref.lib_ordinal == l.intents) api = intentAPI(name);
+#endif
             if (ref.lib_ordinal == l.uiKit) api = traitAPI(name);
             if (ref.lib_ordinal == l.concurrency && !strcmp(name, ISOLATION)) api = (uintptr_t)&actorAssertion;
             if (api) __atomic_compare_exchange_n(slots + i, &empty, api, false, __ATOMIC_RELEASE, __ATOMIC_RELAXED);
