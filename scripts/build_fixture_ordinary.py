@@ -58,6 +58,8 @@ def main():
     info['CFBundleIdentifier'] = BUNDLE_ID
     info['CFBundleDisplayName'] = 'Encore Patched Fixture'
     info['MinimumOSVersion'] = '16.0'
+    info['CFBundleShortVersionString'] = '1.1'
+    info['CFBundleVersion'] = '2'
     (app / 'Info.plist').write_bytes(plistlib.dumps(info))
     entitlements = plistlib.loads((SOURCE / 'entitlements.plist').read_bytes())
     entitlements['application-identifier'] = BUNDLE_ID

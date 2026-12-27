@@ -58,8 +58,15 @@ def main():
         if entry['weak'] != (name in WEAK_TEST_IMPORTS):
             raise ValueError(f'Wrong weak flag for {name}: {entry["weak"]}')
 
-    expected_redirects = {'UIKit-weak': 2, 'Foundation-overlay': 16, 'Foundation': 17,
-                          'SwiftUI': 1, 'libobjc': 10}
+    expected_redirects = {'UIKit-weak': 2, 'Foundation-forced': 6, 'Foundation-overlay': 17,
+                          'Foundation': 10, 'SwiftUI': 1, 'libobjc': 10,
+                          'libswiftCore-forced': 2}
+    forced = {'_swift_getTypeByMangledNameInContext', '_swift_getTypeByMangledNameInContextInMetadataState'}
+    if not all(by_name.get(name, {}).get('libpath') == COMPAT for name in forced):
+        raise ValueError('Swift runtime lookup wrappers are not bound to Encore')
+    array_bridge = '_$sSa10FoundationE19_bridgeToObjectiveCSo7NSArrayCyF'
+    if by_name.get(array_bridge, {}).get('libpath') != '/usr/lib/swift/libswiftFoundation.dylib':
+        raise ValueError('Array bridge must use the iOS 15.6 Foundation overlay')
     files = patch['files']
     if len(files) != 1 or files[0].get('by_lib') != expected_redirects or files[0].get('weak_missing') != 0:
         raise ValueError('Unexpected fixture rewrite report: ' + json.dumps(files))

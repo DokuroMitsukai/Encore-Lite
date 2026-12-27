@@ -72,6 +72,7 @@ WEAK_DESCRIPTOR_SUFFIXES = ('Tq', 'Tl', 'Tn')
 
 
 IOS16_TBDS = os.environ.get('ENCORE_IOS16_TBDS', str(Path(__file__).resolve().parent.parent / 'build/sdk131/ios16_tbds'))
+PREFER_HOST_PROVIDERS = os.environ.get('ENCORE_PREFER_HOST_PROVIDERS') == '1'
 _tbd_cache = {}
 
 
@@ -495,7 +496,9 @@ def rewrite_macho(src, dst, catalog, missing, exports, forced, compat_path,
         missing_here = ((leaf, name) in catalog or leaf in UNMAPPED_LIBS or
                         (leaf in missing and name in missing[leaf]) or in_overlay or absent_in_tbd
                         or absent_framework(lib_path))
-        if not missing_here or name in exports or not in_overlay:
+        if not missing_here or not in_overlay:
+            continue
+        if name in exports and not PREFER_HOST_PROVIDERS:
             continue
         if leaf not in reexport_overlays:
             direct_overlays.add(leaf)
@@ -504,7 +507,9 @@ def rewrite_macho(src, dst, catalog, missing, exports, forced, compat_path,
     def moved_provider(ent):
         path = ord_libs[ent['libord'] - 1]
         name = ent['name']
-        if path == compat_path or not path.startswith(('/System/', '/usr/lib/')) or name in exports:
+        if path == compat_path or not path.startswith(('/System/', '/usr/lib/')):
+            return None
+        if name in exports and not PREFER_HOST_PROVIDERS:
             return None
         # Absent from its library: by the export list, or, without one (os.framework), by the phone probe.
         listed = ios16_exports(path)
@@ -641,7 +646,18 @@ def rewrite_macho(src, dst, catalog, missing, exports, forced, compat_path,
         if not missing_here:
             continue
         target_ord = None
-        if name in exports:
+        prov = moved_provider(ent)
+        host_path = None
+        if PREFER_HOST_PROVIDERS and in_overlay:
+            host_path = f'/usr/lib/swift/libswift{leaf}.dylib'
+        elif PREFER_HOST_PROVIDERS and prov:
+            leaf_p = prov != SWIFTUI and overlay_leaf_for_library(prov)
+            if leaf_p not in reexport_overlays:
+                host_path = prov
+        if PREFER_HOST_PROVIDERS and host_path and host_path in ord_by_path:
+            target_ord = ord_by_path[host_path]
+            hits[leaf + '-overlay' if in_overlay else leaf + '-moved'] += 1
+        elif name in exports:
             target_ord = compat_ord
             hits[leaf] += 1
         elif in_overlay:
@@ -652,7 +668,6 @@ def rewrite_macho(src, dst, catalog, missing, exports, forced, compat_path,
                 target_ord = ord_by_path[f'/usr/lib/swift/libswift{leaf}.dylib']
                 hits[leaf + '-overlay'] += 1
         else:
-            prov = moved_provider(ent)
             if prov:
                 leaf_p = prov != SWIFTUI and overlay_leaf_for_library(prov)
                 target_ord = compat_ord if leaf_p in reexport_overlays else ord_by_path[prov]

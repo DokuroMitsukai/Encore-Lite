@@ -213,6 +213,7 @@ def main():
     parser.add_argument('--tbds', default=str(DEFAULT_TBDS))
     parser.add_argument('--library', default=str(DEFAULT_LIBRARY))
     parser.add_argument('--compat', default='@loader_path/Frameworks/EncoreApps16.dylib')
+    parser.add_argument('--forced', default=str(ROOT / 'shims/mobile/forced.txt'))
     parser.add_argument('--embed-compat', action='store_true')
     parser.add_argument('--signer', choices=('codesign', 'ldid'), default='codesign')
     parser.add_argument('--report', default=None)
@@ -246,9 +247,11 @@ def main():
     rewrite_report = out / 'rewrite-report.json'
     env = os.environ.copy()
     env['ENCORE_IOS16_TBDS'] = str(tbds)
+    env['ENCORE_PREFER_HOST_PROVIDERS'] = '1'
     cmd = [sys.executable, '-B', str(ROOT / 'scripts/rewrite_app.py'), str(app), str(out),
            '--compat', args.compat, '--compat-lib', str(library),
            '--catalog', str(empty_catalog), '--missing', str(empty_missing),
+           '--forced', str(Path(args.forced).resolve()),
            '--no-sign', '--report', str(rewrite_report)]
     run(cmd, cwd=ROOT, env=env)
     report = json.loads(rewrite_report.read_text())
