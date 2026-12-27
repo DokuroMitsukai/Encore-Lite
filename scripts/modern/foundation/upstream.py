@@ -54,7 +54,11 @@ def patch(text):
     # Interpolating a parameterized existential needs extended existential metadata, which iOS 15's runtime lacks.
     text = text.replace(
         '        return "\\(_typeName(Self.self))(variable: (\\(variableDesc.joined(separator: ", "))), expression: \\(expression))"',
-        '        return "\\(_typeName(Self.self))(variable: (\\(variableDesc.joined(separator: ", "))))"')
+        '#if ENCORE_IOS15\n'
+        '        return "\\(_typeName(Self.self))(variable: (\\(variableDesc.joined(separator: ", "))))"\n'
+        '#else\n'
+        '        return "\\(_typeName(Self.self))(variable: (\\(variableDesc.joined(separator: ", "))), expression: \\(expression))"\n'
+        '#endif')
     return text
 
 
