@@ -104,7 +104,7 @@ def make_probe(work, version, *, update_build=None):
     app.mkdir(parents=True)
     info = dict(CFBundleExecutable=name, CFBundleIdentifier=bundle_id, CFBundleName=name,
                 CFBundleDisplayName=f'Probe {version}', CFBundlePackageType='APPL',
-                CFBundleInfoDictionaryVersion='6.0', CFBundleVersion='1',
+                CFBundleInfoDictionaryVersion='6.0', CFBundleVersion='2',
                 CFBundleShortVersionString='1.0', CFBundleSupportedPlatforms=['iPhoneOS'],
                 MinimumOSVersion=minimum, LSRequiresIPhoneOS=True, UIDeviceFamily=[1, 2],
                 UIFileSharingEnabled=True, UILaunchScreen={})

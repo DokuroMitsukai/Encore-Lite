@@ -18,12 +18,15 @@ static NSString *sha256OfFile(NSString *path) {
 
 static NSArray<NSString *> *encoreImages(void) {
     NSMutableArray<NSString *> *images = [NSMutableArray array];
+    NSString *own = NSBundle.mainBundle.executablePath.stringByStandardizingPath;
     uint32_t count = _dyld_image_count();
     for (uint32_t i = 0; i < count; i++) {
         const char *name = _dyld_get_image_name(i);
         if (!name) continue;
         NSString *path = @(name), *leaf = path.lastPathComponent;
-        if ([leaf containsString:@"EncoreApps16"] || [leaf hasPrefix:@"Encore"]) [images addObject:path];
+        if ([path.stringByStandardizingPath isEqual:own]) continue;
+        if ([leaf containsString:@"EncoreApps16"] || [leaf hasPrefix:@"EncoreUIKit"] || [path containsString:@"/encore-lite/"])
+            [images addObject:path];
     }
     return images;
 }
