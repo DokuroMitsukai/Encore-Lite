@@ -1413,12 +1413,15 @@ int main(int argc, char **argv) {
             }
             if ([command isEqual:@"rewrite"] && argc >= 6) {
                 RewriteSettings settings = settingsFrom(args[4], args[5]); Findings found; NSString *tbds = nil, *embed = nil; bool again = false, moves = false;
-                for (int i = 6; i + 1 < argc; i += 2) {
+                for (int i = 6; i < argc; i++) {
+                    if ([args[i] isEqual:@"--prefer-host"]) { settings.preferHostProviders = true; continue; }
+                    if ([args[i] isEqual:@"--again"]) { again = true; continue; }
+                    if ([args[i] isEqual:@"--relocate"]) { moves = true; continue; }
+                    if (i + 1 >= argc) break;
                     if ([args[i] isEqual:@"--tbds"]) tbds = args[i + 1];
                     if ([args[i] isEqual:@"--embed"]) embed = args[i + 1];
-                    if ([args[i] isEqual:@"--again"]) again = true;
-                    if ([args[i] isEqual:@"--relocate"]) moves = true;
                     if ([args[i] isEqual:@"--findings"]) { std::ifstream in(args[i + 1].fileSystemRepresentation); if (!in) fail(@"missing %@", args[i + 1]); addFindings(found, in); }
+                    i++;
                 }
                 auto exports = tbds ? encore_tbd_exports(tbds.fileSystemRepresentation) : encore_cache_exports();
                 std::set<std::string> libraries;

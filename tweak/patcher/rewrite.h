@@ -45,6 +45,7 @@ struct RewriteSettings {
     std::unordered_set<std::string> compatExports, forced, splitOverlaySymbols;
     std::vector<std::string> reexportedLibraries;            // by the compat library
     std::unordered_set<std::string> catalog;                 // "leaf\tsymbol"
+    bool preferHostProviders = false;                        // route moved symbols to this OS's overlays before Encore
 };
 
 struct RewriteReport { int redirected = 0, weakened = 0, standIns = 0; bool addedLibrary = false; };

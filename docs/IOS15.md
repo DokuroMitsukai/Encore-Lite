@@ -193,15 +193,50 @@ iPhone X with iOS 15.6 (19G71): PID 31462, launch 5, 18/18 bindings to
 `EncoreApps16.dylib`, all checks passing, and SwiftUI state reaching 10.
 This completes the offline patcher milestone without test-only linkage.
 
+## Fixture lifecycle and jailbreak hook fix
+
+The selector, newer-selector and constant tables were regenerated with the
+Xcode 26.5 SDK (the constant generator now builds its reader for the host Mac
+architecture), merging the previous Xcode 27 coverage so no newer-SDK entries
+were lost.
+
+`scripts/build_fixture_lifecycle.py` builds A (v1.2/3, revision A), B
+(v1.3/4, revision B) and R (v1.4/5, revision A) as signed IPAs, retains
+immutable originals and manifests, and tests five guards before publishing:
+other bundle ID, malformed metadata, encrypted input, already-patched input
+and exact original-bundle restoration. The live report now includes revision,
+version, build, persistent installation UUID, launch count and PID.
+
+On iPhone X iOS 15.6, normal TrollStore installed A over the previous patched
+fixture, then B over A, then R over B without deleting: A reported PASS launch
+1, B PASS launch 2 and R PASS launch 3, all with installation UUID
+`975ECA99-08E9-4352-94AF-F2FE907B4132`, revision transitions A -> B -> A and
+18/18 Encore bindings. The unrelated EncoreProbe15 control kept its hash
+`3e4070c6...`, UUID `62E720E2-...`, version 1.0 (2), 52 methods, zero Encore
+methods and zero Encore images before and after the swaps.
+
+Jailbroken mode initially crashed fixture A during dyld initializers
+(`EXC_BAD_ACCESS`/`SIGBUS` in `MSHookFunction`): the jailbreak's exported
+`MSHookFunction` resolved into a non-executable data segment.
+`shims/common/ElleKit.h` now validates that the pointer lies in an executable
+Mach-O segment before enabling hooks, and the fixed library passed the A/B/R
+lifecycle above.
+
+The C++ host patcher (`tweak/build.py --host`) now builds without cache inputs
+and was ported with `--prefer-host` and `/usr/lib/` provider coverage; on the
+ordinary fixture it matches Python: 234 imports, 52 redirects, 0 weak, the
+NSArray bridge on `libswiftFoundation.dylib` and Swift runtime wrappers on
+Encore.
+
 ## Remaining work
 
-The full package still targets iOS 16. Its runtime, package checks, installer
-and launch integration have not been ported. The generators include iOS 16.0,
-but their checked-in tables still need regeneration and review. The reference
-library is built with `minos 15.6` and has no missing mandatory imports or
-strong loads. `EncoreLoaderProbe`, `EncoreCompatFixture` and the
-offline-patched fixture have PASSED on an iPhone X with iOS 15.6 (19G71). The
-next milestone is scoped installer and launch integration, tested only with
-the fixture bundle initially: installation, launch, update and rollback must
-succeed while an unrelated iOS 15 app remains untouched. After that, Todoist
-or Buffer are the lightest upstream-tested candidates for a real app trial.
+The full package still targets iOS 16. Its runtime, package checks, on-device
+installer and SpringBoard launch integration have not been ported. The
+reference library is built with `minos 15.6` and has no missing mandatory
+imports or strong loads. `EncoreLoaderProbe`, `EncoreCompatFixture`, the
+offline-patched fixture and the A/B/R lifecycle have PASSED on an iPhone X
+with iOS 15.6 (19G71). Remaining for step 3 is a fixture-scoped on-device
+package (explicit allowlist shared by patcher and launch gating) tested for
+installation, held-then-released launch, update and rollback while an
+unrelated iOS 15 app remains untouched. After that, Todoist or Buffer are the
+lightest upstream-tested candidates for a real app trial.
