@@ -43,6 +43,17 @@ def patch(text):
     text = text.replace('regex._literalPattern', 'Optional(String(describing: regex))')
     text = text.replace('keyPath.debugDescription', 'String(describing: keyPath)')
     text = text.replace('self.debugDescription.split', 'String(describing: self).split')
+    text = text.replace('return a.contains(b)', 'return a.contains { $0 == b }')
+    text = text.replace(
+        '            try base.evaluate(bindings).contains(try other.evaluate(bindings))',
+        '            let baseValue = try base.evaluate(bindings)\n'
+        '            let otherValue = try other.evaluate(bindings)\n'
+        '            let elements = Array(baseValue), target = Array(otherValue)\n'
+        '            if target.isEmpty { return true }\n'
+        '            if target.count > elements.count { return false }\n'
+        '            for start in 0...(elements.count - target.count)\n'
+        '            where elements[start..<(start + target.count)].elementsEqual(target) { return true }\n'
+        '            return false')
     text = text.replace('.replacing("\\\"", with: "\\\\\\\"")', '.replacingOccurrences(of: "\\\"", with: "\\\\\\\"")')
     text = text.replace('.replacing("\\n", with: ", ")', '.replacingOccurrences(of: "\\n", with: ", ")')
     text = text.replace('.replacing("\\n", with: "\\n    ")', '.replacingOccurrences(of: "\\n", with: "\\n    ")')

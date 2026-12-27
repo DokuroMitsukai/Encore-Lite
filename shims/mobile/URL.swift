@@ -12,7 +12,7 @@ private func legacyURLString(_ string: String, encode: Bool) -> String? {
         start = string.index(start, offsetBy: 2)
     }
     if start != string.startIndex {
-        start = string[start...].firstIndex(where: { "/?#".contains($0) }) ?? string.endIndex
+        start = string[start...].firstIndex(where: { "/?#".firstIndex(of: $0) != nil }) ?? string.endIndex
     }
     let suffix = string[start...]
     let allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~:/?#[]@!$&'()*+,;=%")
