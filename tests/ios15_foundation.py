@@ -41,6 +41,12 @@ class FoundationRoutingTests(unittest.TestCase):
             self.assertNotIn("'_moved'", overlay)
             self.assertIn("arm64-macos", foundation)
             self.assertIn('/usr/lib/swift/libswiftFoundation.dylib', overlay)
+            self.assertEqual(set(result['libraries']), {result['overlay'], result['icu']})
+            icu = result['icu'].read_text()
+            self.assertIn('/usr/lib/libicucore.A.dylib', icu)
+            self.assertIn("'_uloc_addLikelySubtags'", icu)
+            self.assertIn("'_uloc_minimizeSubtags'", icu)
+            self.assertIn("'_uloc_toLanguageTag'", icu)
 
 
 if __name__ == '__main__':

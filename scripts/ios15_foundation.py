@@ -9,6 +9,8 @@ import re
 
 FOUNDATION = '/System/Library/Frameworks/Foundation.framework/Foundation'
 OVERLAY = '/usr/lib/swift/libswiftFoundation.dylib'
+ICU = '/usr/lib/libicucore.A.dylib'
+ICU_SYMBOLS = {'_uloc_addLikelySubtags', '_uloc_minimizeSubtags', '_uloc_toLanguageTag'}
 
 
 def read_symbols(path):
@@ -53,4 +55,7 @@ def prepare_link_stubs(work, ios15_tbds, ios16_tbds):
                old_foundation | (new_foundation - routed - other - runtime))
     overlay = link / 'libswiftFoundation.dylib.tbd'
     write_stub(overlay, OVERLAY, routed)
-    return {'frameworks': link, 'overlay': overlay, 'routed': routed}
+    icu = link / 'libicucore.A.dylib.tbd'
+    write_stub(icu, ICU, ICU_SYMBOLS)
+    return {'frameworks': link, 'overlay': overlay, 'icu': icu,
+            'libraries': [overlay, icu], 'routed': routed}
