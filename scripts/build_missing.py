@@ -239,13 +239,12 @@ def compile_objects(work, modern=False):
         sw('EncoreSwiftUIMissing', ['swiftui/%s.swift' % n for n in ('Keyframes', 'Animators', 'Scrolling', 'Shaders', 'ShaderEffects', 'Styles',
                                     'TextLayout', 'Modifiers', 'SymbolEffects', 'Tabs', 'CustomAnimations', 'SmallTypes', 'Unavailable', 'Mesh', 'Rest', 'Conformances', 'Paths', 'SmallValues', 'Transactions', 'TimeText', 'MoreValues', 'MoreAPI', 'Later', 'AnimatorModifiers',
                                     'GestureRepresentable')], 'swiftui.o', 'SwiftUI')
-        sw('EncoreIntentControls', ['swiftui/IntentControls.swift'], 'intent-controls.o', '_AppIntents_SwiftUI')
         sw('EncoreWidgetKitMissing', ['swiftui/Controls.swift'], 'widgetkit.o', 'WidgetKit')
         sw('EncoreMapKitMissing', ['swiftui/MapKitContent.swift'], 'mapkit.o', '_MapKit_SwiftUI', extra=checks_off)
         overlay_off = ['-Xfrontend', '-disable-cross-import-overlays']
         sw('EncoreStoreUI', ['swiftui/StoreKitSubscriptions.swift', *('storeui/%s.swift' % n for n in ('Tasks', 'Products', 'Subscriptions', 'StoreContent'))],
            'storekit.o', '_StoreKit_SwiftUI', extra=checks_off + overlay_off)
-        for name, abi in (('Dispatch', 'Dispatch'), ('CoreML', 'CoreML'), ('VisionKit', 'VisionKit'), ('CoreTransferable', 'CoreTransferable'), ('Codable', 'Swift'),
+        for name, abi in (('Dispatch', 'Dispatch'), ('CoreML', 'CoreML'), ('VisionKit', 'VisionKit'), ('Codable', 'Swift'),
                           ('WebKitProxies', 'WebKit'), ('Accessibility', 'Accessibility'), ('PassKitLater', 'PassKit'), ('ToolPicker', 'PencilKit'),
                           ('FileTypes', 'UniformTypeIdentifiers'), ('ShazamKit', 'ShazamKit'), ('Contacts', 'Contacts')):
             sw('Encore' + name, ['small/%s.swift' % name], 'small-%s.o' % name, abi, extra=checks_off + noauto + overlay_off)
@@ -298,7 +297,7 @@ def compile_objects(work, modern=False):
         (work / 'immortal.s').write_text('.globl __swiftImmortalRefCount\n.set __swiftImmortalRefCount, 0xe0000004ffffffff\n')
         run(clang + desk + ['-c', 'immortal.s', '-o', 'immortal-count.o'])
         objects.append(work / 'immortal-count.o')
-        for source, abi in (('WebSignIn', '_AuthenticationServices_SwiftUI'), ('Purchases', 'StoreKit'), ('Foreground', 'AppIntents')):
+        for source, abi in (('WebSignIn', '_AuthenticationServices_SwiftUI'), ('Purchases', 'StoreKit')):
             sw('Encore' + source, ['../older16/%s.swift' % source], 'older-%s.o' % source, abi)
         # Modules written like the system's own, whose SDK versions are closed to Catalyst or already have what is added here.
         older = ROOT / 'shims/older16'
@@ -319,21 +318,21 @@ def compile_objects(work, modern=False):
     sw('EncoreAuthSeam', ['frameworks/AuthenticationServices.swift'], 'AuthenticationServices.o', 'AuthenticationServices',
        extra=('-import-objc-header', str(SRC / 'frameworks/AuthenticationServices.h')))
     if not modern:
-        for source, abi, flags in (('Charts', 'Charts', cat), ('ChartsScroll', 'Charts', cat), ('ChartsPlots', 'Charts', cat), ('AppShortcuts', 'AppIntents', cat),
-                                   ('CameraCapture', '_AVKit_SwiftUI', cat), ('ExportStates', 'AVFoundation', cat),
+        for source, abi, flags in (('CameraCapture', '_AVKit_SwiftUI', cat), ('ExportStates', 'AVFoundation', cat),
                                    ('PhotosPicker', 'PhotosUI', cat), ('FoundationText', 'Foundation', desk), ('FoundationMore', 'Foundation', desk), ('Recurrence', 'Foundation', desk)):
             sw('Encore' + source, ['frameworks/%s.swift' % source], source + '.o', abi, flags, extra=checks_off + noauto)
         sw('EncorePhotosPickerStyle', ['frameworks/PhotosPickerStyle.swift'], 'PhotosPickerStyle.o', '_PhotosUI_SwiftUI',
            extra=(*checks_off, *noauto, '-import-objc-header', str(SRC / 'frameworks/PhotosPicker.h')))
         c('frameworks/PhotosPickerCases.s')
-    sw('EncoreAppIntentsAdditions', ['frameworks/AppIntents.swift'], 'AppIntents.o', 'AppIntents')
+    if modern:
+        sw('EncoreAppIntentsAdditions', ['frameworks/AppIntents.swift'], 'AppIntents.o', 'AppIntents')
     for source in ('VisionBridge.m', 'RoomPlanView.c', 'AuthenticationServicesCompat.m'):
         c('frameworks/' + source, arc=True)
     c('frameworks/RoomPlan.s', name='RoomPlanAliases.o')
-    c('frameworks/AppIntentsResolvers.s')
+    if modern:
+        c('frameworks/AppIntentsResolvers.s')
     if not modern:      # EncoreModern16 links the fuller type-name lookup (swiftrt/proto/lookup.cpp)
-        c('frameworks/AppIntentsLookup.c')
-        for framework in ('MapKit', '_MapKit_SwiftUI', 'Charts', 'AuthenticationServices'):
+        for framework in ('MapKit', '_MapKit_SwiftUI', 'AuthenticationServices'):
             stub = work / (framework + '.tbd')
             stub.write_text((ROOT / 'build/sdk131/ios16_tbds' / (framework + '.tbd')).read_text().replace('arm64-ios', 'arm64-macos'))
             objects.append(stub)

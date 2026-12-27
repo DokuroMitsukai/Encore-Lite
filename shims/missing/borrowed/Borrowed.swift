@@ -50,7 +50,7 @@ enum EncoreButtonOutline {
         guard !rect.isNull else { return Path() }
         // Which one it is shows in its description only; anything else is drawn as buttons are by default.
         let kind = String(describing: shape)
-        if kind.contains("capsule") || kind.contains("circle") { return Capsule().path(in: rect) }
+        if kind.range(of: "capsule") != nil || kind.range(of: "circle") != nil { return Capsule().path(in: rect) }
         return RoundedRectangle(cornerRadius: min(8, rect.height / 2), style: .continuous).path(in: rect)
     }
 }

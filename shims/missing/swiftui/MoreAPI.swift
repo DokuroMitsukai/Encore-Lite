@@ -3,7 +3,9 @@ import EncoreDTS
 // that have nothing to act on here.
 import SwiftUI
 import UIKit
+#if !ENCORE_IOS15
 import CoreTransferable
+#endif
 import Observation
 import UniformTypeIdentifiers
 
@@ -224,6 +226,7 @@ private extension View {
         }
     }
 }
+#if !ENCORE_IOS15
 private func encoreFile<T: Transferable>(_ item: T, _ types: [UTType], _ name: String?, _ number: Int, _ folder: URL) async throws -> URL {
     let provider = NSItemProvider()
     provider.register(item)
@@ -258,6 +261,7 @@ extension View {
             return files
         }, onCompletion, onCancellation)
     }
+#endif
     public func fileExporter<C: Collection>(isPresented: Binding<Bool>, documents: C, contentTypes: [UTType] = [],
                                             onCompletion: @escaping (Result<[URL], any Error>) -> Void, onCancellation: @escaping () -> Void = {}) -> some View where C.Element: ReferenceFileDocument {
         fileExporter(isPresented: isPresented, documents: documents, contentType: contentTypes.first ?? C.Element.writableContentTypes.first ?? .data, onCompletion: onCompletion)

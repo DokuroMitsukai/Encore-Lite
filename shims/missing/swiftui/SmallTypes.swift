@@ -272,7 +272,7 @@ extension SwiftUI.Section {
 extension ButtonBorderShape {
     nonisolated public func path(in rect: CGRect) -> Path {
         let kind = String(describing: self)
-        if kind.contains("capsule") || kind.contains("circle") { return Capsule().path(in: rect) }
+        if kind.range(of: "capsule") != nil || kind.range(of: "circle") != nil { return Capsule().path(in: rect) }
         return RoundedRectangle(cornerRadius: min(8, rect.height / 2), style: .continuous).path(in: rect)
     }
 }

@@ -74,7 +74,7 @@ def compile_foundation(work, sdk, flags, desktop, run):
     sys.path.insert(0, str(ROOT / 'scripts/modern/foundation'))
     import build_foundation_seam as seam
     port = work / 'foundation.o'
-    upstream = sorted(seam.generate_upstream().glob('*.swift'))
+    upstream = sorted(seam.generate_upstream(ios15=True).glob('*.swift'))
     older = sorted((SHIMS / 'older15/foundation').glob('*.swift'))
     # This type shadows the SDK's nested name, so it is compiled into its own
     # object; the rest of the seam keeps referring to the SDK type.
@@ -143,7 +143,7 @@ def compile_all(work, *, mobile=False, diagnostics=()):
     frameworks = ios / 'System/Library/Frameworks'
     common = ['swiftc', '-sdk', sdk, '-O', '-whole-module-optimization', '-enable-library-evolution', '-parse-as-library']
     if mobile:
-        common += ['-D', 'ENCORE_MOBILE', '-target-cpu', 'apple-a9', '-Xfrontend', '-disable-autolink-framework', '-Xfrontend', 'ActivityKit']
+        common += ['-D', 'ENCORE_MOBILE', '-D', 'ENCORE_IOS15', '-target-cpu', 'apple-a9', '-Xfrontend', '-disable-autolink-framework', '-Xfrontend', 'ActivityKit']
     catalyst = ['-target', 'arm64-apple-ios16.0-macabi', '-F', frameworks, '-I', ios / 'usr/include']
     desktop = ['-target', 'arm64-apple-macosx13.0']
 
@@ -179,9 +179,9 @@ def compile_all(work, *, mobile=False, diagnostics=()):
     if mobile:
         # Use each app's own asset catalog. No ChatGPT resources in this build.
         (work / 'glyphs.c').write_text('const void *encore_symbol(const char *s, long *len) { *len=0; return 0; }\n')
+        mobile_swift = [path for path in sorted((SHIMS / 'mobile').glob('*.swift')) if path.name != 'Regex.swift']
         run(common + catalyst + ['-module-name', 'EncoreIntents', '-emit-object',
-                                 *sorted((SHIMS / 'intents').glob('*.swift')), *sorted((SHIMS / 'mobile').glob('*.swift')),
-                                 SHIMS / 'widgets/IntentConfiguration.swift', '-o', 'intents.o'])
+                                 *mobile_swift, '-o', 'intents.o'])
         target_platform(work / 'intents.o')
     else:
         package(BUNDLE, work / 'glyphs.c')
@@ -191,15 +191,15 @@ def compile_all(work, *, mobile=False, diagnostics=()):
     compat_symbols.resolve(SHIMS, BASE, work, mobile=mobile)
     if mobile:
         with (work / 'aliases.s').open('a') as aliases:
-            for folder in ('intents', 'mobile', 'widgets'):
+            for folder in ('mobile',):
                 for pair in (SHIMS / folder / 'aliases.txt').read_text().splitlines():
                     if not pair.strip():
                         continue
                     target, source = pair.split()
                     aliases.write(f'\n.globl {target}\n.set {target}, {source}\n')
         # Use the same names for the exported aliases and extension-only weak bindings.
-        widget_names = (SHIMS / 'widgets/aliases.txt').read_text().splitlines()
-        widget_names.extend((SHIMS / 'widgets/weak.txt').read_text().splitlines())
+        widget_names = [line for line in (SHIMS / 'widgets/weak.txt').read_text().splitlines()
+                        if line.strip() and '_AppIntents_' not in line]
         (work / 'WidgetBindings.inc').write_text(''.join(
             f'WIDGET_BINDING(widgetRef{i}, "{pair.split()[0]}")\n'
             for i, pair in enumerate(widget_names) if pair.strip()))
@@ -229,10 +229,6 @@ def compile_all(work, *, mobile=False, diagnostics=()):
                                 '-Xfrontend', 'SwiftUI', '-emit-object', SHIMS / 'widgets/ControlWidget.swift',
                                 '-o', 'widget-controls.o'])
         objects.append(work / 'widget-controls.o')
-        run(common + desktop + ['-module-name', 'EncoreIntentButton', '-Xfrontend', '-module-abi-name',
-                                '-Xfrontend', '_AppIntents_SwiftUI', '-emit-object', SHIMS / 'widgets/IntentButton.swift',
-                                '-o', 'intent-button.o'])
-        objects.append(work / 'intent-button.o')
         objects.append(work / 'controls.o')
         run(common + catalyst + ['-Xfrontend', '-disable-autolink-frameworks', '-module-name', 'CoreLocationSeam',
                                  '-module-abi-name', 'CoreLocation', '-emit-object',
@@ -329,7 +325,7 @@ exports:
          '-Wl,-undefined,dynamic_lookup', '-Wl,-not_for_dyld_shared_cache', *reexports,
          *(['-Wl,-unexported_symbols_list,foundation.unexport'] if mobile else []),
          '-o', 'compat.dylib', SHIMS / 'runtime/compat.c', SHIMS / 'subviews/Traits.c', 'stubs.s',
-         *objects, *([*AUDIO_LINK, '-lc++', '-I', work, '-DENCORE_WIDGET_BINDINGS'] if mobile else []), '-L' + str(sdk / 'usr/lib/swift'), '-lswiftCore', '-lswiftDispatch', '-lswift_Concurrency'])
+         *objects, *([*AUDIO_LINK, '-lc++', '-I', work, '-DENCORE_WIDGET_BINDINGS', '-DENCORE_IOS15'] if mobile else []), '-L' + str(sdk / 'usr/lib/swift'), '-lswiftCore', '-lswiftDispatch', '-lswift_Concurrency'])
     result = work / 'compat.dylib'
     target_platform(result, device=True)
     if mobile:

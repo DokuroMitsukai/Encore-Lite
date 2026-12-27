@@ -20,8 +20,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 with tempfile.TemporaryDirectory(dir=OUT) as tmp:
     lib = base.compile_all(Path(tmp), mobile=True, diagnostics=[Path(d).resolve() for d in sys.argv[1:]])
     exports = set(subprocess.check_output(['nm', '-gjU', lib], text=True).splitlines())
-    required = {line.split()[0] for folder in ('intents', 'mobile', 'widgets')
-                for line in (base.SHIMS / folder / 'aliases.txt').read_text().splitlines() if line.strip()}
+    required = {line.split()[0] for line in (base.SHIMS / 'mobile' / 'aliases.txt').read_text().splitlines() if line.strip()}
     required.update((base.SHIMS / 'mobile/ui-imports.txt').read_text().split())
     if len(sys.argv) == 1:
         data = lib.read_bytes()
@@ -31,7 +30,7 @@ with tempfile.TemporaryDirectory(dir=OUT) as tmp:
             if marker in data:
                 raise ValueError(f'Diagnostic code in release build: {marker!r}')
     required.update({'_$ss20__StaticArrayStorageCN', '_swift_getTypeByMangledNameInContext2',
-                     '_$s10AppIntents18LiveActivityIntentMp', '_$s10AppIntents18LiveActivityIntentPAA06SystemE0Tb'})
+                     })
     missing = required - exports
     if missing:
         raise ValueError(sorted(missing))

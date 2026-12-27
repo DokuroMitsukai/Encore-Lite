@@ -344,13 +344,13 @@ private struct EncoreLayers {
         if name.hasPrefix("CABackdrop") { hasViews = true } else {
             // One of them is what hides the view.
             let filters = (layer.filters ?? []).filter { !isFirst || "\($0)" != "multiplyColor" }
-            if !filters.isEmpty || layer.compositingFilter != nil || layer is CAMetalLayer || name.hasPrefix("RB") || name.contains("RBLayer") { hasFilters = true }
+            if !filters.isEmpty || layer.compositingFilter != nil || layer is CAMetalLayer || name.hasPrefix("RB") || name.range(of: "RBLayer") != nil { hasFilters = true }
         }
         hash.combine(ObjectIdentifier(layer))
         var inside = clip, place = layer.convert(layer.bounds, to: root)
         if layer.masksToBounds || layer.mask != nil { inside = inside.intersection(place) }
         if layer.shadowOpacity > 0 { place = place.union(place.offsetBy(dx: layer.shadowOffset.width, dy: layer.shadowOffset.height).insetBy(dx: -3 * layer.shadowRadius, dy: -3 * layer.shadowRadius)) }
-        if layer.backgroundColor != nil || layer.contents != nil || layer is CAShapeLayer || layer is CAGradientLayer || layer.shadowOpacity > 0 || name.contains("SwiftUI") { drawn = drawn.union(place.intersection(clip)) }
+        if layer.backgroundColor != nil || layer.contents != nil || layer is CAShapeLayer || layer is CAGradientLayer || layer.shadowOpacity > 0 || name.range(of: "SwiftUI") != nil { drawn = drawn.union(place.intersection(clip)) }
         withUnsafeBytes(of: (layer.position, layer.transform)) { hash.combine(bytes: $0) }
         withUnsafeBytes(of: (layer.bounds, layer.cornerRadius, layer.borderWidth)) { hash.combine(bytes: $0) }
         hash.combine(layer.opacity)
@@ -362,7 +362,7 @@ private struct EncoreLayers {
         Self.own(layer, CALayer.self, &hash)
         if let view = layer.delegate as? UIView {
             if view is EncoreShaderDrawing { isOurs = true }
-            if NSStringFromClass(type(of: view)).contains("PlatformViewHost") { hasViews = true }
+            if NSStringFromClass(type(of: view)).range(of: "PlatformViewHost") != nil { hasViews = true }
             Self.own(view, UIView.self, &hash)
         }
         if let mask = layer.mask {
@@ -373,7 +373,7 @@ private struct EncoreLayers {
         for child in layer.sublayers ?? [] { add(child, inside) }
     }
     private static func own(_ object: NSObject, _ base: AnyClass, _ hash: inout Hasher) {
-        guard NSStringFromClass(type(of: object)).contains("SwiftUI") else { return }
+        guard NSStringFromClass(type(of: object)).range(of: "SwiftUI") != nil else { return }
         let from = class_getInstanceSize(base), to = class_getInstanceSize(type(of: object))
         if to > from { hash.combine(bytes: UnsafeRawBufferPointer(start: UnsafeRawPointer(Unmanaged.passUnretained(object).toOpaque()) + from, count: to - from)) }
     }
@@ -457,7 +457,7 @@ private final class EncoreSnapshot<Content: View> {
 @MainActor private var encoreUnderBars: [ObjectIdentifier: Bool] = [:]
 @MainActor private func encoreRunsUnderBars(_ type: Any.Type) -> Bool {
     if let known = encoreUnderBars[ObjectIdentifier(type)] { return known }
-    let found = String(reflecting: type).contains("SafeArea")
+    let found = String(reflecting: type).range(of: "SafeArea") != nil
     encoreUnderBars[ObjectIdentifier(type)] = found
     return found
 }
