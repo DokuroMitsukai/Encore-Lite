@@ -13,6 +13,7 @@ clang -Wall -Werror tests/uikit/Eligibility.c -o build/ios15/eligibility
 build/ios15/eligibility
 python3 tests/ios15_cache.py
 python3 tests/ios15_selectors.py
+python3 tests/ios15_foundation.py
 python3 scripts/build_mobile.py --check-inputs
 ```
 
@@ -55,8 +56,34 @@ This is a lower bound on compatibility gaps. It does not test runtime behavior,
 Objective-C selectors, or Swift type layouts.
 
 The private workflow caches generated declarations for each OS separately.
-It retains `EncoreApps16.dylib` and `ios15-imports.txt` as a reference artifact
-for seven days after a successful build. The restore images are discarded.
+It retains `EncoreApps16.dylib`, `ios15-imports.txt` and
+`ios15-foundation-report.txt` as a reference artifact for seven days after a
+successful build. The restore images are discarded.
+
+## Foundation compatibility
+
+`scripts/ios15_foundation.py` builds link-time stubs so Foundation imports are
+bound to the library that actually provides them on iOS 15.6: Foundation for
+the framework symbols, and `/usr/lib/swift/libswiftFoundation.dylib` for the
+666 Swift overlay symbols that the modern SDK links into Foundation.framework.
+This removed 666 of the original 785 missing Foundation imports without
+changing code.
+
+The genuine iOS 16 Foundation additions are compiled into the seam from
+`shims/older15/foundation/`: Locale component types (`Locale.Language`,
+`Locale.Region`, `Locale.Weekday` and the other code wrappers),
+`LocalizedStringResource`, `AttributedString.AttributeRunBoundaries`,
+`AttributedString.LocalizationOptions()`, and the three `AttributedStringKey`
+default properties. The filter methods in `AttributedStringViews.swift` avoid
+the new key requirements on this host; `AttributedStringKeyDescriptors.s`
+keeps the conformance metadata well-formed. 47 Duration format-style symbols
+remain as Foundation gaps (paired with the missing Swift `Duration` core
+symbols in libswiftCore), plus 1 `LocalizationOptions()` init symbol that was
+pending the latest build check.
+
+`python3 scripts/compare_foundation_ios15.py` classifies any remaining
+Foundation imports by whether iOS 15.6's Swift Foundation overlay provides
+them or they are iOS 16 additions.
 
 ## Remaining work
 
