@@ -24,17 +24,22 @@ summary = [f'{len(missing)} mandatory imports missing from known iOS 15.6 provid
 # Every strong dependency must exist on iOS 15.6 or dyld rejects the dylib before binding symbols.
 data = (out / 'EncoreApps16.dylib').read_bytes()
 ncmds = struct.unpack_from('<I', data, 16)[0]
-offset, absent_loads = 32, []
+offset, absent_loads, minos = 32, [], None
 for _ in range(ncmds):
     command, size = struct.unpack_from('<II', data, offset)
+    if command == 0x32:  # LC_BUILD_VERSION
+        minos, = struct.unpack_from('<I', data, offset + 12)
     if command in (0xC, 0x8000001F, 0x80000023):  # load, re-export, upward
         start = offset + struct.unpack_from('<I', data, offset + 8)[0]
         path = data[start:data.index(b'\0', start)].decode()
         if lib_leaf(path) != 'EncoreApps16' and provider_declaration(folder, lib_leaf(path)) is None:
             absent_loads.append(path)
     offset += size
+summary.append('Minimum OS: ' + (('%d.%d' % (minos >> 16, minos >> 8 & 0xff)) if minos is not None else 'missing'))
 summary.append('Strong loads absent from iOS 15.6: ' + (', '.join(absent_loads) or 'none'))
 print('\n'.join(summary))
 (out / 'ios15-imports.txt').write_text('\n'.join(summary + [''] + missing) + '\n')
 if absent_loads:
     raise SystemExit('Strong load commands absent from iOS 15.6: ' + ', '.join(absent_loads))
+if minos is None or minos > 0x0f0600:
+    raise SystemExit('Minimum OS is above iOS 15.6')

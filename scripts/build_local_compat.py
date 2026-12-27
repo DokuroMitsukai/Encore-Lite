@@ -343,7 +343,7 @@ exports:
          '-o', 'compat.dylib', SHIMS / 'runtime/compat.c', SHIMS / 'subviews/Traits.c', 'stubs.s',
          *objects, *([*AUDIO_LINK, '-lc++', '-I', work, '-DENCORE_WIDGET_BINDINGS', '-DENCORE_IOS15'] if mobile else []), '-L' + str(sdk / 'usr/lib/swift'), '-lswiftCore', '-lswiftDispatch', '-lswift_Concurrency'])
     result = work / 'compat.dylib'
-    target_platform(result, device=True)
+    target_platform(result, device=True, minimum=0x0f0600 if mobile else None)
     if mobile:
         # Non-lazy weakening cannot fix lazy calls under RTLD_NOW. Require
         # named providers for every mandatory reference in the mobile build.
