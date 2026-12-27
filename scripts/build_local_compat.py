@@ -287,7 +287,14 @@ exports:
 ...
 """)
             reexports.append(f'-Wl,-reexport_library,{decl}')
-    run(['clang', '-target', 'arm64-apple-macosx14.0', '-mcpu=apple-a9', '-isysroot', sdk, '-F', frameworks,
+    extra_frameworks = []
+    if mobile:
+        import ios15_foundation
+        ios15 = Path(os.environ.get('ENCORE_IOS15_TBDS', str(ROOT / 'build/ios15/19G71/tbds'))).resolve()
+        stubs = ios15_foundation.prepare_link_stubs(work, ios15, declarations)
+        objects.append(stubs['overlay'])
+        extra_frameworks = ['-F', str(stubs['frameworks'])]
+    run(['clang', '-target', 'arm64-apple-macosx14.0', '-mcpu=apple-a9', '-isysroot', sdk, *extra_frameworks, '-F', frameworks,
          '-dynamiclib', '-install_name', install_name,
          '-Wl,-undefined,dynamic_lookup', '-Wl,-not_for_dyld_shared_cache', *reexports,
          *(['-Wl,-unexported_symbols_list,foundation.unexport'] if mobile else []),
