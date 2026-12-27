@@ -33,23 +33,28 @@ def main():
     shutil.copy2(SOURCE / 'Info.plist', app / 'Info.plist')
     shutil.copy2(LIBRARY, frameworks / 'EncoreApps16.dylib')
 
-    # Sign the dylib and app with ldid so platform-application entitlements survive on RootHide.
-    signed = False
-    for extra in (['-Cadhoc'], []):
-        result = subprocess.run(['ldid', *extra, f'-S{SOURCE / "entitlements.plist"}', str(executable)],
-                                capture_output=True, text=True)
-        if result.returncode == 0:
-            signed = True
-            break
-    if not signed:
-        raise SystemExit('ldid failed to sign EncoreLoaderProbe')
-    for extra in (['-Cadhoc'], []):
-        result = subprocess.run(['ldid', *extra, str(frameworks / 'EncoreApps16.dylib')],
-                                capture_output=True, text=True)
-        if result.returncode == 0:
-            break
+    # Sign the dylib and app so platform-application entitlements survive on RootHide.
+    ldid = shutil.which('ldid')
+    if ldid:
+        signed = False
+        for extra in (['-Cadhoc'], []):
+            result = subprocess.run([ldid, *extra, f'-S{SOURCE / "entitlements.plist"}', str(executable)],
+                                    capture_output=True, text=True)
+            if result.returncode == 0:
+                signed = True
+                break
+        if not signed:
+            raise SystemExit('ldid failed to sign EncoreLoaderProbe')
+        for extra in (['-Cadhoc'], []):
+            result = subprocess.run([ldid, *extra, str(frameworks / 'EncoreApps16.dylib')],
+                                    capture_output=True, text=True)
+            if result.returncode == 0:
+                break
+        else:
+            raise SystemExit('ldid failed to sign the embedded dylib')
     else:
-        raise SystemExit('ldid failed to sign the embedded dylib')
+        run(['codesign', '-f', '-s', '-', '--entitlements', SOURCE / 'entitlements.plist', executable])
+        run(['codesign', '-f', '-s', '-', frameworks / 'EncoreApps16.dylib'])
 
     ipa = WORK / 'EncoreLoaderProbe.ipa'
     run(['ditto', '-c', '-k', '--sequesterRsrc', '--keepParent', 'Payload', ipa], cwd=WORK / 'stage')
