@@ -44,4 +44,4 @@ if absent_loads:
 if minos is None or minos > 0x0f0600:
     raise SystemExit('Minimum OS is above iOS 15.6')
 if missing:
-    raise SystemExit(f'{len(missing)} mandatory imports missing from iOS 15.6')
+    raise SystemExit(f'{len(missing)} mandatory imports missing from iOS 15.6: ' + ', '.join(missing))
