@@ -1,4 +1,4 @@
-"""Report known iOS 15.6 import gaps in the iOS 16 reference library."""
+"""Audit the iOS 15.6 reference library for missing imports and loads."""
 from collections import Counter
 from pathlib import Path
 import re

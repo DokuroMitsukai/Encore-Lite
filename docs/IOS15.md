@@ -95,17 +95,38 @@ CoreData and the CoreGraphics `CGFloat` symbols are routed to
 libSystem, libc++, libobjc and libicucore declarations, and provider lookup
 resolves versioned library names and unions duplicate declarations.
 
-The library now has **103 missing mandatory imports, all from SwiftUI**;
-Foundation, libswiftCore, CoreData, CoreGraphics, MapKit, StoreKit, WidgetKit,
-CoreFoundation and libswift_Concurrency are at zero. The iOS 15 build profile
-gates out AppIntents, Charts, CoreTransferable and StringProcessing shims and
-replaces StringProcessing overloads (`contains`, `replacing`) with iOS 15-safe
-calls. `check_lite_ios15.py` now fails on any strong load command absent from
-the iOS 15.6 declarations; the artifact currently has none.
+The library now has **zero mandatory imports missing from the iOS 15.6
+providers**: the last 103 SwiftUI imports were removed by replacing the widget
+margin `Layout` with `GeometryReader`, gating iOS 16-only shim sections, and
+using iOS 15-safe fallbacks for `ImageRenderer`, `PresentationDetent`,
+`NavigationSplitView`, `ControlGroup`, `SpatialTapGesture`, Search tokens,
+shared geometry observation, `TextField` axis, `ScrollDismissesKeyboardMode`
+and related helpers. Foundation, libswiftCore, CoreData, CoreGraphics, MapKit,
+StoreKit, WidgetKit, CoreFoundation and libswift_Concurrency are also at zero.
+The iOS 15 build profile gates out AppIntents, Charts, CoreTransferable and
+StringProcessing shims and replaces StringProcessing overloads (`contains`,
+`replacing`) with iOS 15-safe calls.
+
+Nine new SwiftUI protocol-requirement descriptors and default implementations
+(`EnvironmentKey._valuesEqual`, `ToolbarContent._makeToolbarContent`,
+`UIViewRepresentable.sizeThatFits` and `Shape.sizeThatFits`) are weak-linked to
+NULL in `scripts/macho.py`; iOS 15's Swift runtime skips NULL resilient witness
+requirements, while newer systems bind the real SwiftUI symbols. The built
+dylib now carries `minos 15.6`. `check_lite_ios15.py` fails on any strong load
+command absent from iOS 15.6 declarations and on a minimum OS above 15.6.
+
+Known iOS 15 fallbacks: shader effects display their content unchanged, Search
+token overloads ignore tokens, `TimeDataSource` timers format once, the
+`MeshGradient` `colorSpace` property is omitted while its initializer keeps the
+SDK ABI alias, and iOS 16-only SwiftUI initializers/helpers listed above are
+absent or simplified. These are load-safe degradations, not verified parity.
 
 ## Remaining work
 
 The full package still targets iOS 16. Its runtime, package checks, installer,
 launch integration and patcher have not been ported. The generators include
 iOS 16.0, but their checked-in tables still need regeneration and review.
-The reference library still targets iOS 16. Do not install it on iOS 15.
+The reference library is built with `minos 15.6` and has no missing mandatory
+imports or strong loads, but it has not been loaded on a device: the next check
+is a signed `dlopen(RTLD_NOW)` loader probe on iOS 15.6. Do not install it on
+iOS 15 until that probe passes.
