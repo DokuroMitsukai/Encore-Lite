@@ -10,13 +10,28 @@
 #include "../patcher/rewrite.h"
 
 extern char **environ;
+extern "C" int proc_pidpath(int, void *, uint32_t);
 static NSString *const kBundleID = @"dev.px86.encorecompatpatched";
 static NSString *const kEmbed = @"@loader_path/Frameworks/EncoreApps16.dylib";
 static NSString *const kApps = @"/var/containers/Bundle/Application";
-static NSString *const kState = @"/var/jb/var/lib/encore-lite";
-static NSString *const kData = @"/var/jb/usr/share/encore-lite";
-static NSString *const kLibrary = @"/var/jb/usr/lib/encore-lite/EncoreApps16.dylib";
-static NSString *const kLdid = @"/usr/bin/ldid";
+
+// RootHide installs the package in a folder whose name changes with each jailbreak. launchd runs this program by that
+// path, so the prefix can be read back from our own executable path (patcher/main.mm does the same).
+static NSString *jailbreakRoot() {
+    static NSString *root = [] {
+        char path[4096] = {0}; NSString *own = proc_pidpath(getpid(), path, sizeof path) > 0 ? @(path) : @"";
+        NSString *below = @"/usr/bin/encore-fixture-patch";
+        return [own hasSuffix:below] ? [own substringToIndex:own.length - below.length] : @"";
+    }();
+    return root;
+}
+static NSString *jailbreakPath(NSString *path) { return [jailbreakRoot() stringByAppendingString:path]; }
+// RootHide's tools read files inside its folder directly and the phone's own files below /rootfs.
+static NSString *forTool(NSString *path) { return [@"/rootfs" stringByAppendingString:path]; }
+static NSString *const kState = jailbreakPath(@"/var/lib/encore-lite");
+static NSString *const kData = jailbreakPath(@"/usr/share/encore-lite");
+static NSString *const kLibrary = jailbreakPath(@"/usr/lib/encore-lite/EncoreApps16.dylib");
+static NSString *const kLdid = jailbreakPath(@"/usr/bin/ldid");
 
 static Bytes readFile(NSString *path) {
     NSData *d = [NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:nil];
@@ -24,18 +39,21 @@ static Bytes readFile(NSString *path) {
     const uint8_t *p = (const uint8_t *)d.bytes;
     return Bytes(p, p + d.length);
 }
-static void writeFile(NSString *path, const void *bytes, size_t size, mode_t mode = 0644) {
+static void writeFile(NSString *path, const void *bytes, size_t size, const struct stat *like) {
     NSString *tmp = [path stringByAppendingString:@".encore-new"];
-    int fd = open(tmp.fileSystemRepresentation, O_WRONLY | O_CREAT | O_TRUNC, mode);
+    int fd = open(tmp.fileSystemRepresentation, O_WRONLY | O_CREAT | O_TRUNC, 0755);
     if (fd < 0) throw std::runtime_error(std::string("cannot write ") + path.UTF8String);
     bool ok = true;
     for (size_t done = 0; ok && done < size;) {
         ssize_t n = write(fd, (const char *)bytes + done, size - done);
         if (n <= 0) ok = false; else done += (size_t)n;
     }
-    ok = !close(fd) && ok && !chmod(tmp.fileSystemRepresentation, mode);
-    if (!ok || rename(tmp.fileSystemRepresentation, path.fileSystemRepresentation))
-        throw std::runtime_error(std::string("cannot write ") + path.UTF8String);
+    if (like) ok = ok && !fchmod(fd, like->st_mode & 07777) && (geteuid() || !fchown(fd, like->st_uid, like->st_gid));
+    ok = !close(fd) && ok;
+    if (!ok || rename(tmp.fileSystemRepresentation, path.fileSystemRepresentation)) {
+        int e = errno; unlink(tmp.fileSystemRepresentation);
+        throw std::runtime_error(std::string("cannot write ") + path.UTF8String + ": " + strerror(e));
+    }
 }
 static NSString *executableOf(NSString *app) {
     NSDictionary *info = [NSDictionary dictionaryWithContentsOfFile:[app stringByAppendingPathComponent:@"Info.plist"]];
@@ -77,6 +95,17 @@ static NSString *fixtureApp(NSString **bundleOut = nil) {
     return nil;
 }
 static NSString *recordDir() { return [kState stringByAppendingPathComponent:[@"apps/" stringByAppendingString:kBundleID]]; }
+// Dopamine's RootHide trusts a re-signed app only if this file is beside it (patcher/main.mm does the same).
+static NSString *trustMarker(NSString *app) { return [app.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"_TrollStoreLite"]; }
+static BOOL makeTrustMarker(NSString *app) {
+    int fd = open(trustMarker(app).fileSystemRepresentation, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
+    if (fd < 0) {
+        if (errno == EEXIST) return NO;
+        throw std::runtime_error(std::string("cannot create ") + trustMarker(app).UTF8String + ": " + strerror(errno));
+    }
+    close(fd);
+    return YES;
+}
 static void ensureDir(NSString *path) {
     if (![NSFileManager.defaultManager createDirectoryAtPath:path withIntermediateDirectories:YES attributes:nil error:nil])
         throw std::runtime_error(std::string("cannot create ") + path.UTF8String);
@@ -126,9 +155,9 @@ static int run(NSArray<NSString *> *args) {
 }
 static void signExecutable(NSString *path, const Bytes &original, NSString *identifier) {
     NSData *ent = entitlementsOf(original);
-    NSString *entPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"encore-fixture-ent.plist"];
+    NSString *entPath = [NSString stringWithFormat:@"/private/var/tmp/encore-fixture-ent-%d.plist", getpid()];
     if (![ent writeToFile:entPath atomically:YES]) throw std::runtime_error("cannot write entitlements");
-    int rc = run(@[kLdid, [@"-S" stringByAppendingString:entPath], @"-Cadhoc", [@"-I" stringByAppendingString:identifier], path]);
+    int rc = run(@[kLdid, [@"-S" stringByAppendingString:forTool(entPath)], @"-Cadhoc", [@"-I" stringByAppendingString:identifier], forTool(path)]);
     unlink(entPath.fileSystemRepresentation);
     if (rc) throw std::runtime_error("ldid failed");
 }
@@ -139,13 +168,25 @@ static void patchApp() {
     NSString *version = [NSString stringWithFormat:@"%@ %@", info[@"CFBundleShortVersionString"] ?: @"", info[@"CFBundleVersion"] ?: @""];
     NSString *exeName = info[@"CFBundleExecutable"];
     NSString *exe = [app stringByAppendingPathComponent:exeName];
-    if (isPatched(exe)) { printf("%s: already patched\n", kBundleID.UTF8String); return; }
+    NSString *recordPath = [recordDir() stringByAppendingPathComponent:@"record.plist"];
+    if (isPatched(exe)) {
+        if (makeTrustMarker(app)) {
+            NSMutableDictionary *record = [NSMutableDictionary dictionaryWithContentsOfFile:recordPath];
+            if (record) { record[@"trustMarker"] = @YES; [record writeToFile:recordPath atomically:YES]; }
+            printf("%s: added RootHide trust marker\n", kBundleID.UTF8String);
+        }
+        printf("%s: already patched\n", kBundleID.UTF8String);
+        return;
+    }
     NSFileManager *fm = NSFileManager.defaultManager;
     NSString *rd = recordDir(), *orig = [rd stringByAppendingPathComponent:@"originals"];
     [fm removeItemAtPath:rd error:nil]; ensureDir(orig);
     NSString *origExe = [orig stringByAppendingPathComponent:exeName];
     NSString *origInfo = [orig stringByAppendingPathComponent:@"Info.plist"];
-    struct stat st; if (stat(exe.fileSystemRepresentation, &st)) throw std::runtime_error("cannot stat executable");
+    struct stat st, infoStat, folder;
+    if (stat(exe.fileSystemRepresentation, &st)) throw std::runtime_error("cannot stat executable");
+    if (stat([app stringByAppendingPathComponent:@"Info.plist"].fileSystemRepresentation, &infoStat)) throw std::runtime_error("cannot stat Info.plist");
+    if (stat(app.fileSystemRepresentation, &folder)) throw std::runtime_error("cannot stat app folder");
     if (![fm copyItemAtPath:exe toPath:origExe error:nil] || ![fm copyItemAtPath:[app stringByAppendingPathComponent:@"Info.plist"] toPath:origInfo error:nil])
         throw std::runtime_error("cannot keep originals");
     Bytes original = readFile(exe);
@@ -165,19 +206,22 @@ static void patchApp() {
     NSMutableDictionary *newInfo = [info mutableCopy];
     newInfo[@"MinimumOSVersion"] = @"15.6";
     NSData *infoData = [NSPropertyListSerialization dataWithPropertyList:newInfo format:NSPropertyListXMLFormat_v1_0 options:0 error:nil];
-    unsigned long long exeMode = st.st_mode & 07777;
-    writeFile(exe, out.data(), out.size(), (mode_t)exeMode);
-    writeFile([app stringByAppendingPathComponent:@"Info.plist"], infoData.bytes, infoData.length, 0644);
+    writeFile(exe, out.data(), out.size(), &st);
+    writeFile([app stringByAppendingPathComponent:@"Info.plist"], infoData.bytes, infoData.length, &infoStat);
     NSString *fw = [app stringByAppendingPathComponent:@"Frameworks"];
     ensureDir(fw);
+    (void)lchown(fw.fileSystemRepresentation, folder.st_uid, folder.st_gid);
     NSString *dstLib = [fw stringByAppendingPathComponent:@"EncoreApps16.dylib"];
     [fm removeItemAtPath:dstLib error:nil];
     if (![fm copyItemAtPath:kLibrary toPath:dstLib error:nil]) throw std::runtime_error("cannot embed compat library");
-    chmod(dstLib.fileSystemRepresentation, 0755);
-    chown(dstLib.fileSystemRepresentation, 501, 501);
+    chmod(dstLib.fileSystemRepresentation, st.st_mode & 07777);
+    if (geteuid() == 0) (void)chown(dstLib.fileSystemRepresentation, st.st_uid, st.st_gid);
     signExecutable(exe, original, kBundleID);
-    NSDictionary *record = @{@"path": app, @"version": version, @"executable": exeName, @"files": @[exeName, @"Info.plist"]};
-    [record writeToFile:[rd stringByAppendingPathComponent:@"record.plist"] atomically:YES];
+    chmod(exe.fileSystemRepresentation, st.st_mode & 07777);
+    if (geteuid() == 0) (void)chown(exe.fileSystemRepresentation, st.st_uid, st.st_gid);
+    BOOL marker = makeTrustMarker(app);
+    NSDictionary *record = @{@"path": app, @"version": version, @"executable": exeName, @"files": @[exeName, @"Info.plist"], @"trustMarker": @(marker)};
+    [record writeToFile:recordPath atomically:YES];
     printf("%s %s: patched (%d redirected, %d weak, %d stand-ins)\n", kBundleID.UTF8String, version.UTF8String, report.redirected, report.weakened, report.standIns);
 }
 static void restoreApp() {
@@ -190,10 +234,11 @@ static void restoreApp() {
         NSString *from = [orig stringByAppendingPathComponent:rel], *to = [app stringByAppendingPathComponent:rel];
         struct stat st; if (stat(from.fileSystemRepresentation, &st)) throw std::runtime_error("missing kept original");
         Bytes b = readFile(from);
-        writeFile(to, b.data(), b.size(), st.st_mode & 07777);
+        writeFile(to, b.data(), b.size(), &st);
     }
     unlink([[app stringByAppendingPathComponent:@"Frameworks/EncoreApps16.dylib"] fileSystemRepresentation]);
     rmdir([[app stringByAppendingPathComponent:@"Frameworks"] fileSystemRepresentation]);
+    if ([record[@"trustMarker"] boolValue]) unlink(trustMarker(app).fileSystemRepresentation);
     [fm removeItemAtPath:recordDir() error:nil];
     printf("%s: restored original files\n", kBundleID.UTF8String);
 }
@@ -205,7 +250,7 @@ int main(int argc, char **argv) {
                 NSString *app = fixtureApp();
                 if (!app) return 0;
                 NSString *exe = executableOf(app);
-                if (exe && !isPatched(exe)) patchApp();
+                if (exe && (!isPatched(exe) || access(trustMarker(app).fileSystemRepresentation, F_OK))) patchApp();
                 return 0;
             }
             if ([cmd isEqual:@"patch"]) {

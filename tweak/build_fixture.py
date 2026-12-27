@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 from apple_platform import target_platform  # noqa: E402
 
 NAME = 'dev.px86.encore-lite-fixture'
-VERSION = '0.1.0'
+VERSION = '0.1.3'
 TIME = 1797984000
 SOURCES = [HERE / 'fixture/main.mm', HERE / 'patcher/rewrite.cpp', HERE / 'patcher/fixups.cpp', HERE / 'patcher/exports.cpp']
 
@@ -59,9 +59,10 @@ def build():
                                                       'shims/swift-signal/reexports.txt'))
     job = plistlib.dumps({
         'Label': 'dev.encore.fixture-patch',
-        'ProgramArguments': ['/var/jb/usr/bin/encore-fixture-patch', 'auto'],
+        'ProgramArguments': ['/usr/bin/encore-fixture-patch', 'auto'],
         'RunAtLoad': True,
-        'WatchPaths': ['/var/containers/Bundle/Application'],
+        'UserName': 'root',
+        'WatchPaths': ['/rootfs/var/containers/Bundle/Application'],
         'ThrottleInterval': 5,
         'ProcessType': 'Interactive',
         'StandardOutPath': '/var/log/encore-fixture-patch.log',
