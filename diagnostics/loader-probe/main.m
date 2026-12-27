@@ -126,7 +126,7 @@ static NSDictionary *runProbe(void) {
     UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:@[self.resultText ?: @"EncoreLoaderProbe: no result"] applicationActivities:nil];
     if (share.popoverPresentationController) {
         share.popoverPresentationController.sourceView = root.view;
-        share.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(root.view.bounds), CGRectGetMidY(root.view.bounds), 1, 1);
+        share.popoverPresentationController.sourceRect = CGRectMake(root.view.bounds.size.width / 2, root.view.bounds.size.height / 2, 1, 1);
     }
     [root presentViewController:share animated:YES completion:nil];
 }
