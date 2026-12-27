@@ -7,6 +7,7 @@ real ones, read from this Mac's own frameworks; one that macOS does not have get
     python3 scripts/gen_newer_constants.py iPhoneOS18.sdk     # with its headers
 """
 import json
+import platform
 import re
 import subprocess
 import sys
@@ -109,7 +110,8 @@ with tempfile.TemporaryDirectory() as work:
     source, tool = Path(work, 'read.m'), Path(work, 'read')
     source.write_text(READER)
     mac = subprocess.check_output(['xcrun', '--show-sdk-path'], text=True).strip()
-    subprocess.run(['clang', '-target', 'arm64-apple-ios17.0-macabi', '-isysroot', mac, '-iframework', mac + '/System/iOSSupport/System/Library/Frameworks',
+    host = {'arm64': 'arm64', 'x86_64': 'x86_64'}.get(platform.machine(), platform.machine())
+    subprocess.run(['clang', '-target', host + '-apple-ios17.0-macabi', '-isysroot', mac, '-iframework', mac + '/System/iOSSupport/System/Library/Frameworks',
                     '-fobjc-arc', '-framework', 'Foundation', str(source), '-o', str(tool)], check=True)
     wanted = ''.join('%s %s %d %s\n' % (f, n, size, kind) for f, names in kinds.items() for n, (kind, size) in names.items())
     values = {}
