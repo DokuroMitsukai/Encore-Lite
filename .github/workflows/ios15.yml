@@ -84,11 +84,13 @@ jobs:
       - run: |
           xcrun vtool -show-build build/mobile/EncoreApps16.dylib
           python3 scripts/check_lite_ios15.py
+          python3 scripts/compare_foundation_ios15.py
       - uses: actions/upload-artifact@v4
         with:
           name: EncoreApps16-reference
           path: |
             build/mobile/EncoreApps16.dylib
             build/mobile/ios15-imports.txt
+            build/mobile/ios15-foundation-report.txt
           retention-days: 7
           if-no-files-found: error
