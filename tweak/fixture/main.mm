@@ -32,6 +32,7 @@ static NSString *const kState = jailbreakPath(@"/var/lib/encore-lite");
 static NSString *const kData = jailbreakPath(@"/usr/share/encore-lite");
 static NSString *const kLibrary = jailbreakPath(@"/usr/lib/encore-lite/EncoreApps16.dylib");
 static NSString *const kLdid = jailbreakPath(@"/usr/bin/ldid");
+static NSString *const kLaunchState = @"/private/var/tmp/encore-fixture-launch.plist";
 
 static Bytes readFile(NSString *path) {
     NSData *d = [NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:nil];
@@ -95,6 +96,11 @@ static NSString *fixtureApp(NSString **bundleOut = nil) {
     return nil;
 }
 static NSString *recordDir() { return [kState stringByAppendingPathComponent:[@"apps/" stringByAppendingString:kBundleID]]; }
+static void writeLaunchState(NSString *app, NSString *version) {
+    NSDictionary *state = @{@"bundle": kBundleID, @"path": app, @"version": version};
+    if (![state writeToFile:kLaunchState atomically:YES]) throw std::runtime_error("cannot write launch state");
+    chmod(kLaunchState.fileSystemRepresentation, 0644);
+}
 // Dopamine's RootHide trusts a re-signed app only if this file is beside it (patcher/main.mm does the same).
 static NSString *trustMarker(NSString *app) { return [app.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"_TrollStoreLite"]; }
 static BOOL makeTrustMarker(NSString *app) {
@@ -175,9 +181,11 @@ static void patchApp() {
             if (record) { record[@"trustMarker"] = @YES; [record writeToFile:recordPath atomically:YES]; }
             printf("%s: added RootHide trust marker\n", kBundleID.UTF8String);
         }
+        writeLaunchState(app, version);
         printf("%s: already patched\n", kBundleID.UTF8String);
         return;
     }
+    unlink(kLaunchState.fileSystemRepresentation);
     NSFileManager *fm = NSFileManager.defaultManager;
     NSString *rd = recordDir(), *orig = [rd stringByAppendingPathComponent:@"originals"];
     [fm removeItemAtPath:rd error:nil]; ensureDir(orig);
@@ -222,6 +230,7 @@ static void patchApp() {
     BOOL marker = makeTrustMarker(app);
     NSDictionary *record = @{@"path": app, @"version": version, @"executable": exeName, @"files": @[exeName, @"Info.plist"], @"trustMarker": @(marker)};
     [record writeToFile:recordPath atomically:YES];
+    writeLaunchState(app, version);
     printf("%s %s: patched (%d redirected, %d weak, %d stand-ins)\n", kBundleID.UTF8String, version.UTF8String, report.redirected, report.weakened, report.standIns);
 }
 static void restoreApp() {
@@ -230,6 +239,7 @@ static void restoreApp() {
     NSString *app = record[@"path"];
     NSString *orig = [recordDir() stringByAppendingPathComponent:@"originals"];
     NSFileManager *fm = NSFileManager.defaultManager;
+    unlink(kLaunchState.fileSystemRepresentation);
     for (NSString *rel in record[@"files"]) {
         NSString *from = [orig stringByAppendingPathComponent:rel], *to = [app stringByAppendingPathComponent:rel];
         struct stat st; if (stat(from.fileSystemRepresentation, &st)) throw std::runtime_error("missing kept original");
@@ -250,7 +260,7 @@ int main(int argc, char **argv) {
                 NSString *app = fixtureApp();
                 if (!app) return 0;
                 NSString *exe = executableOf(app);
-                if (exe && (!isPatched(exe) || access(trustMarker(app).fileSystemRepresentation, F_OK))) patchApp();
+                if (exe) patchApp();
                 return 0;
             }
             if ([cmd isEqual:@"patch"]) {
