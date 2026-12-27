@@ -25,6 +25,12 @@ static const StandIn kGenerated[] = {
 // trait changes synchronously when the hierarchy changes, so nothing is pending.
 static void encoreNothing(id self, SEL _cmd) {}
 
+// -performPrimaryAction (iOS 17.4): controls send their primary action only while enabled.
+static void encorePerformPrimaryAction(id self, SEL _cmd) {
+    UIControl *control = (UIControl *)self;
+    if (control.enabled) [control sendActionsForControlEvents:UIControlEventPrimaryActionTriggered];
+}
+
 static IMP implementation(const StandIn *entry) {
     const void *key = sel_registerName(entry->getter);
     switch (entry->kind) {
@@ -98,6 +104,7 @@ static void installMissingUIKitSelectors(void) {
     struct { const char *className, *selector; IMP imp; } explicitOnes[] = {
         {"UIView", "updateTraitsIfNeeded", (IMP)encoreNothing},
         {"UIViewController", "updateTraitsIfNeeded", (IMP)encoreNothing},
+        {"UIControl", "performPrimaryAction", (IMP)encorePerformPrimaryAction},
     };
     for (size_t i = 0; i < sizeof explicitOnes / sizeof *explicitOnes; i++) {
         Class cls = objc_getClass(explicitOnes[i].className);
