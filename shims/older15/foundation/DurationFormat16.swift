@@ -323,7 +323,6 @@ extension Duration {
                 return full.replacingOccurrences(of: formatter.numberFormatter.string(from: 1) ?? "1", with: "").trimmingCharacters(in: .whitespaces)
             }
             let formatter = DateComponentsFormatter()
-            formatter.locale = locale
             formatter.allowedUnits = unit.kind == .weeks ? [.weekOfYear] : [.day]
             formatter.unitsStyle = style == .long ? .full : style == .medium ? .abbreviated : .short
             let text = formatter.string(from: unit.secondsCoefficient) ?? ""
