@@ -83,8 +83,11 @@ def compile_ios(source, dest, version, flags):
         raise ValueError(f'Unexpected dependencies in {dest}: {libraries - SYSTEM}')
 
 
-def sign(path):
-    run('codesign', '-f', '-s', '-', path)
+def sign(path, entitlements=None):
+    args = ['codesign', '-f', '-s', '-']
+    if entitlements is not None:
+        args += ['--entitlements', str(entitlements)]
+    run(*args, path)
     run('codesign', '--verify', '--strict', path)
 
 
@@ -113,7 +116,16 @@ def make_probe(work, version, *, update_build=None):
     else:
         compile_ios(TESTS / 'Probe.m', app / name, minimum,
                     ['-fobjc-arc', f'-DPROBE_MINIMUM={version}', '-Wno-unguarded-availability-new'])
-    sign(app)
+    entitlements = work / (name + '.entitlements')
+    entitlements.write_bytes(plistlib.dumps({
+        'application-identifier': bundle_id,
+        'seatbelt-profiles': ['container'],
+        'platform-application': True,
+        'get-task-allow': True,
+        'com.apple.private.skip-library-validation': True,
+        'com.apple.security.app-sandbox': True,
+    }))
+    sign(app, entitlements)
     run('zip', '-qr', work / (name + '.ipa'), 'Payload', cwd=package)
     return bundle_id
 

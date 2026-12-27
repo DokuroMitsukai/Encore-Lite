@@ -66,6 +66,58 @@ def load_commands(path):
     return result
 
 
+def validate_input(app, scope_bundle_ids):
+    info_path = app / 'Info.plist'
+    if not info_path.is_file():
+        raise ValueError(f'Missing Info.plist in {app}')
+    try:
+        info = plistlib.loads(info_path.read_bytes())
+    except Exception as exc:
+        raise ValueError(f'Malformed Info.plist: {exc}') from exc
+    if not isinstance(info, dict):
+        raise ValueError('Info.plist is not a dictionary')
+    bundle_id = info.get('CFBundleIdentifier')
+    exe_name = info.get('CFBundleExecutable')
+    if not isinstance(bundle_id, str) or not bundle_id or not isinstance(exe_name, str) or not exe_name:
+        raise ValueError('Info.plist is missing CFBundleIdentifier or CFBundleExecutable')
+    if scope_bundle_ids and bundle_id not in scope_bundle_ids:
+        raise ValueError(f'Bundle {bundle_id} is outside the scoped fixture allowlist')
+    exe = app / exe_name
+    if not exe.is_file():
+        raise ValueError(f'Missing executable {exe_name}')
+    data = exe.read_bytes()
+    if len(data) < 32 or struct.unpack_from('<I', data, 0)[0] != 0xfeedfacf:
+        raise ValueError(f'{exe_name} is not a thin arm64 Mach-O')
+    ncmds, sizeofcmds = struct.unpack_from('<II', data, 16)
+    if 32 + sizeofcmds > len(data):
+        raise ValueError('Malformed load command table')
+    offset = 32
+    for _ in range(ncmds):
+        if offset + 8 > len(data):
+            raise ValueError('Truncated load command')
+        command, size = struct.unpack_from('<II', data, offset)
+        if size < 8 or offset + size > len(data):
+            raise ValueError('Malformed load command size')
+        if command in (0x21, 0x2C):
+            cryptid, = struct.unpack_from('<I', data, offset + 16)
+            if cryptid:
+                raise ValueError('Encrypted input is not supported')
+        if command in (0x0C, 0x80000018, 0x8000001F, 0x20, 0x80000023):
+            start = offset + struct.unpack_from('<I', data, offset + 8)[0]
+            end = data.index(b'\0', start, offset + size)
+            path = data[start:end].decode('utf-8', 'replace')
+            if 'EncoreApps16' in path or path.startswith('/usr/lib/Encore') or '/encore-lite/' in path:
+                raise ValueError('Input is already patched with Encore')
+        offset += size
+    if offset != 32 + sizeofcmds:
+        raise ValueError('Load commands do not match sizeofcmds')
+    try:
+        macho.parse_imports(data)
+    except Exception as exc:
+        raise ValueError(f'Unsupported or malformed import table: {exc}') from exc
+    return info, exe
+
+
 def lower_minimum(path, minimum=MINIMUM_HEX):
     data = bytearray(path.read_bytes())
     if struct.unpack_from('<I', data, 0)[0] != 0xfeedfacf:
@@ -215,6 +267,7 @@ def main():
     parser.add_argument('--compat', default='@loader_path/Frameworks/EncoreApps16.dylib')
     parser.add_argument('--forced', default=str(ROOT / 'shims/mobile/forced.txt'))
     parser.add_argument('--embed-compat', action='store_true')
+    parser.add_argument('--scope-bundle-id', action='append', default=[])
     parser.add_argument('--signer', choices=('codesign', 'ldid'), default='codesign')
     parser.add_argument('--report', default=None)
     args = parser.parse_args()
@@ -230,8 +283,11 @@ def main():
         raise SystemExit(f'Missing compatibility library: {library}')
     if args.embed_compat and not args.compat.startswith('@loader_path/'):
         raise SystemExit('--embed-compat needs a @loader_path/ compat path')
-    exe_name = plistlib.loads((app / 'Info.plist').read_bytes())['CFBundleExecutable']
-    input_exe = app / exe_name
+    try:
+        info, input_exe = validate_input(app, set(args.scope_bundle_id))
+    except ValueError as exc:
+        raise SystemExit(f'Refusing {app}: {exc}')
+    exe_name = info['CFBundleExecutable']
     entitlements = macho.read_entitlements(str(input_exe))
 
     out = Path(args.out).resolve()

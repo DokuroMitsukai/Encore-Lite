@@ -34,6 +34,9 @@ private let bindingGroups: [(String, [String])] = [
 
 struct FixtureSummary {
     let passed: Bool
+    let revision: String
+    let version: String
+    let build: String
     let lines: [String]
 }
 
@@ -46,6 +49,9 @@ struct FixtureView: View {
             Text("Encore Compat Fixture")
                 .font(.title2)
                 .bold()
+            Text("Revision \(summary.revision) · v\(summary.version) (\(summary.build))")
+                .font(.caption)
+                .foregroundColor(.secondary)
             Text(summary.passed ? "PASS" : "FAIL")
                 .font(.largeTitle)
                 .bold()
@@ -153,6 +159,15 @@ enum FixtureRunner {
         let defaults = UserDefaults.standard
         let launch = defaults.integer(forKey: "launchCount") + 1
         defaults.set(launch, forKey: "launchCount")
+        var installationID = defaults.string(forKey: "installationID") ?? ""
+        if installationID.isEmpty {
+            installationID = UUID().uuidString
+            defaults.set(installationID, forKey: "installationID")
+        }
+        let bundleInfo = Bundle.main.infoDictionary ?? [:]
+        let revision = (bundleInfo["EncoreFixtureRevision"] as? String) ?? "base"
+        let shortVersion = (bundleInfo["CFBundleShortVersionString"] as? String) ?? "0"
+        let build = (bundleInfo["CFBundleVersion"] as? String) ?? "0"
 
         let frameworks = Bundle.main.privateFrameworksPath ?? (Bundle.main.bundlePath + "/Frameworks")
         let libraryPath = frameworks + "/EncoreApps16.dylib"
@@ -208,11 +223,12 @@ enum FixtureRunner {
             statusLine(ok: uikit.0, name: "UIKit \(uikit.1)"),
         ]
         if !encoreLoaded { lines.insert("  FAIL dlopen: \(encoreError)", at: 0) }
-        let summary = FixtureSummary(passed: passed, lines: lines)
+        let summary = FixtureSummary(passed: passed, revision: revision, version: shortVersion, build: build, lines: lines)
 
         let device = UIDevice.current
         var report = "Encore Compat Fixture\n\(passed ? "PASS" : "FAIL")\n\n"
         report += "iOS \(device.systemVersion) · \(device.model) · pid \(ProcessInfo.processInfo.processIdentifier) · launch \(launch)\n"
+        report += "app: revision \(revision) · v\(shortVersion) (\(build)) · installation \(installationID)\n"
         report += "Encore: \(libraryPath)\n\n"
         report += "Bindings:\n"
         report += bindingLines.joined(separator: "\n") + "\n\n"

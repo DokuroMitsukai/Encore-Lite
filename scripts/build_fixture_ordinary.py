@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Build the ordinary unencrypted iOS 16 fixture app without test-only Encore linkage."""
+import argparse
 from hashlib import sha256
 from pathlib import Path
 import plistlib
@@ -9,9 +10,10 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'diagnostics/compat-fixture'
-WORK = ROOT / 'build/fixture-ordinary'
+DEFAULT_WORK = ROOT / 'build/fixture-ordinary'
 NAME = 'EncoreCompatFixture'
-BUNDLE_ID = 'dev.px86.encorecompatpatched'
+DEFAULT_BUNDLE_ID = 'dev.px86.encorecompatpatched'
+DEFAULT_DISPLAY_NAME = 'Encore Patched Fixture'
 
 
 def run(args, **kwargs):
@@ -33,15 +35,17 @@ def sign(path, entitlements):
     run(['codesign', '--verify', '--strict', path])
 
 
-def main():
-    if WORK.exists():
-        shutil.rmtree(WORK)
-    app = WORK / (NAME + '.app')
+def build(work=DEFAULT_WORK, *, bundle_id=DEFAULT_BUNDLE_ID, display_name=DEFAULT_DISPLAY_NAME,
+          short_version='1.1', build_number='2', revision='base'):
+    work = Path(work)
+    if work.exists():
+        shutil.rmtree(work)
+    app = work / (NAME + '.app')
     app.mkdir(parents=True)
     sdk = output('xcrun', '--sdk', 'iphoneos', '--show-sdk-path').strip()
 
-    main_obj = WORK / 'main.o'
-    swift_obj = WORK / 'Fixture.o'
+    main_obj = work / 'main.o'
+    swift_obj = work / 'Fixture.o'
     run(['xcrun', '--sdk', 'iphoneos', 'clang', '-target', 'arm64-apple-ios16.0', '-isysroot', sdk,
          '-mcpu=apple-a9', '-fobjc-arc', '-O2', '-Wall', '-Werror', '-c',
          SOURCE / 'main.m', '-o', main_obj])
@@ -55,21 +59,36 @@ def main():
          '-o', executable])
 
     info = plistlib.loads((SOURCE / 'Info.plist').read_bytes())
-    info['CFBundleIdentifier'] = BUNDLE_ID
-    info['CFBundleDisplayName'] = 'Encore Patched Fixture'
+    info['CFBundleIdentifier'] = bundle_id
+    info['CFBundleDisplayName'] = display_name
+    info['CFBundleShortVersionString'] = short_version
+    info['CFBundleVersion'] = str(build_number)
+    info['EncoreFixtureRevision'] = revision
     info['MinimumOSVersion'] = '16.0'
-    info['CFBundleShortVersionString'] = '1.1'
-    info['CFBundleVersion'] = '2'
     (app / 'Info.plist').write_bytes(plistlib.dumps(info))
     entitlements = plistlib.loads((SOURCE / 'entitlements.plist').read_bytes())
-    entitlements['application-identifier'] = BUNDLE_ID
-    ent_path = WORK / 'entitlements.plist'
+    entitlements['application-identifier'] = bundle_id
+    ent_path = work / 'entitlements.plist'
     ent_path.write_bytes(plistlib.dumps(entitlements))
     sign(executable, ent_path)
+    return app
 
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--out', type=Path, default=DEFAULT_WORK)
+    parser.add_argument('--bundle-id', default=DEFAULT_BUNDLE_ID)
+    parser.add_argument('--display-name', default=DEFAULT_DISPLAY_NAME)
+    parser.add_argument('--short-version', default='1.1')
+    parser.add_argument('--build', default='2')
+    parser.add_argument('--revision', default='base')
+    args = parser.parse_args()
+    app = build(args.out, bundle_id=args.bundle_id, display_name=args.display_name,
+                short_version=args.short_version, build_number=args.build, revision=args.revision)
+    executable = app / NAME
     print(f'app {app}')
     print(f'exe_sha256 {sha256(executable.read_bytes()).hexdigest()}')
-    print(output('xcrun', 'vtool', '-show-build', executable).strip().splitlines()[-5:])
+    print('\n'.join(output('xcrun', 'vtool', '-show-build', executable).strip().splitlines()[-5:]))
 
 
 if __name__ == '__main__':
