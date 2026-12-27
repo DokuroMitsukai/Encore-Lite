@@ -121,12 +121,27 @@ token overloads ignore tokens, `TimeDataSource` timers format once, the
 SDK ABI alias, and iOS 16-only SwiftUI initializers/helpers listed above are
 absent or simplified. These are load-safe degradations, not verified parity.
 
+## Loader probe app
+
+The `lite` workflow builds `EncoreLoaderProbe.ipa` (and `.app.zip`) with
+`scripts/build_loader_probe.py` after linking the library. The app is built for
+iOS 15.6, embeds the current `EncoreApps16.dylib`, calls `dlopen(RTLD_NOW)` at
+launch, checks representative SwiftUI shim exports and two UIKit shim methods,
+and shows PASS/FAIL on screen. It also writes
+`Documents/EncoreLoaderProbe.plist` and `.json`.
+
+Install it with TrollStore or AppSync Unified, or unzip the IPA and put
+`Payload/EncoreLoaderProbe.app` in `/Applications`, then run `uicache`. On
+RootHide, place `_TrollStoreLite` beside the app if the installer did not.
+`build/loader-probe/probe-info.txt` records the embedded dylib SHA-256.
+
 ## Remaining work
 
 The full package still targets iOS 16. Its runtime, package checks, installer,
 launch integration and patcher have not been ported. The generators include
 iOS 16.0, but their checked-in tables still need regeneration and review.
 The reference library is built with `minos 15.6` and has no missing mandatory
-imports or strong loads, but it has not been loaded on a device: the next check
-is a signed `dlopen(RTLD_NOW)` loader probe on iOS 15.6. Do not install it on
-iOS 15 until that probe passes.
+imports or strong loads. The next step is running `EncoreLoaderProbe` on an
+iPhone X with iOS 15.6. For a real App Store app, Todoist or Buffer are the
+lightest upstream-tested candidates, but they need the iOS 15 installer and
+patcher first.
