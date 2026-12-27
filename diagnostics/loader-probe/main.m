@@ -115,9 +115,21 @@ static NSDictionary *runProbe(void) {
 
 @interface EncoreLoaderProbeDelegate : UIResponder <UIApplicationDelegate>
 @property(nonatomic, strong) UIWindow *window;
+@property(nonatomic, copy) NSString *resultText;
 @end
 
 @implementation EncoreLoaderProbeDelegate
+- (void)shareResult {
+    UIViewController *root = self.window.rootViewController;
+    while (root.presentedViewController) root = root.presentedViewController;
+    if (!root) return;
+    UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:@[self.resultText ?: @"EncoreLoaderProbe: no result"] applicationActivities:nil];
+    if (share.popoverPresentationController) {
+        share.popoverPresentationController.sourceView = root.view;
+        share.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(root.view.bounds), CGRectGetMidY(root.view.bounds), 1, 1);
+    }
+    [root presentViewController:share animated:YES completion:nil];
+}
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
     NSDictionary *result = nil;
     @try {
@@ -139,13 +151,14 @@ static NSDictionary *runProbe(void) {
     for (NSString *key in [result[@"smoke"] allKeys]) {
         [text appendFormat:@"  %@  %@\n", [result[@"smoke"][key] boolValue] ? @"OK" : @"FAIL", key];
     }
-    [text appendString:@"\nCompatibility library SHA-256 is in probe-info.txt in the build artifact.\n"];
-    [text appendString:@"Result files: Documents/EncoreLoaderProbe.plist and .json\n"];
+    [text appendString:@"\nTap Share Result to send this report.\n"];
 
+    self.resultText = [text copy];
     self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
     UIViewController *controller = [UIViewController new];
     controller.view.backgroundColor = UIColor.blackColor;
-    UITextView *view = [[UITextView alloc] initWithFrame:controller.view.bounds];
+    CGRect bounds = controller.view.bounds;
+    UITextView *view = [[UITextView alloc] initWithFrame:CGRectMake(0, 0, bounds.size.width, bounds.size.height - 96)];
     view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     view.backgroundColor = UIColor.blackColor;
     view.textColor = ok ? UIColor.systemGreenColor : UIColor.systemRedColor;
@@ -155,8 +168,22 @@ static NSDictionary *runProbe(void) {
     view.textContainerInset = UIEdgeInsetsMake(48, 12, 24, 12);
     view.text = text;
     [controller.view addSubview:view];
+    UIButton *share = [UIButton buttonWithType:UIButtonTypeSystem];
+    share.frame = CGRectMake(20, bounds.size.height - 88, bounds.size.width - 40, 48);
+    share.autoresizingMask = UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleWidth;
+    share.backgroundColor = UIColor.systemBlueColor;
+    share.layer.cornerRadius = 10;
+    [share setTitle:@"Share Result" forState:UIControlStateNormal];
+    [share setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    share.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
+    [share addTarget:self action:@selector(shareResult) forControlEvents:UIControlEventTouchUpInside];
+    [controller.view addSubview:share];
     self.window.rootViewController = controller;
     [self.window makeKeyAndVisible];
+    // Offer the system share sheet immediately; dismissing it leaves the report and Share Result button.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [self shareResult];
+    });
     return YES;
 }
 @end
