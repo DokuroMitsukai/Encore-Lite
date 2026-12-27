@@ -215,14 +215,23 @@ def set_import_weak(data, ent):
 
 
 def read_entitlements(binpath):
-    """Original entitlements via ldid, with the compat entitlements merged in."""
-    r = subprocess.run(['ldid', '-e', binpath], capture_output=True)
+    """Original entitlements via ldid (or codesign), with the compat entitlements merged in."""
     ent = {}
-    if r.returncode == 0 and r.stdout.strip():
-        try:
+    try:
+        r = subprocess.run(['ldid', '-e', binpath], capture_output=True)
+        if r.returncode == 0 and r.stdout.strip():
             ent = plistlib.loads(r.stdout)
-        except Exception:
+    except (OSError, Exception):
+        ent = {}
+    if not ent:
+        try:
+            r = subprocess.run(['codesign', '-d', '--entitlements', ':-', binpath], capture_output=True)
+            if r.returncode == 0 and r.stdout.strip():
+                ent = plistlib.loads(r.stdout)
+        except (OSError, Exception):
             ent = {}
+    if not isinstance(ent, dict):
+        ent = {}
     for k in ALL_COMPAT_ENTITLEMENTS:
         ent.pop(k, None)
     for k in COMPAT_ENTITLEMENTS:
