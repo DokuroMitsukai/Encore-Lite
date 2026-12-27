@@ -97,9 +97,11 @@ resolves versioned library names and unions duplicate declarations.
 
 The library now has **103 missing mandatory imports, all from SwiftUI**;
 Foundation, libswiftCore, CoreData, CoreGraphics, MapKit, StoreKit, WidgetKit,
-CoreFoundation and libswift_Concurrency are at zero. Four providers are still
-unchecked because they are absent from the iOS 15.6 cache: AppIntents, Charts,
-CoreTransferable and libswift_StringProcessing (234 potential imports).
+CoreFoundation and libswift_Concurrency are at zero. The iOS 15 build profile
+gates out AppIntents, Charts, CoreTransferable and StringProcessing shims and
+replaces StringProcessing overloads (`contains`, `replacing`) with iOS 15-safe
+calls. `check_lite_ios15.py` now fails on any strong load command absent from
+the iOS 15.6 declarations; the artifact currently has none.
 
 ## Remaining work
 
