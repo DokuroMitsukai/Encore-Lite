@@ -16,9 +16,10 @@ python3 tests/ios15_selectors.py
 python3 scripts/build_mobile.py --check-inputs
 ```
 
-The last command reports missing local inputs for the upstream mobile library
-and exits nonzero on a fresh clone. It checks the object list, stub assembly and
-overlay declarations. It doesn't check the SDK or validate binary compatibility.
+The last command checks that all 30 baseline object inputs have source files
+and that the Dispatch module map and header exist. The Lite build uses the
+[published sources](https://github.com/px86-dev/Encore-Lite/commit/683f7d25244071bde33cc106e910f774ebb966b1).
+Only the legacy local and Modern builds still need private objects.
 
 ## macOS checks
 
@@ -34,14 +35,32 @@ by deployment target and the iOS 26 probe tests exclusion by bundle filter.
 checks its SHA-256, and mounts its system volume read-only. Allow space for both
 the archive and extracted disk image. Generated declarations go under
 `build/ios15/19G71/tbds`, separate from upstream iOS 16 inputs.
-The GitHub Actions workflow runs these checks on macOS. Its generated files
-are temporary and it publishes no firmware, binaries or declarations.
+
+## Lite reference build
+
+Use an Apple silicon Mac with Xcode 27, NumPy, and Homebrew Opus.
+From a clean checkout, prepare both sets of declarations and build the library.
+
+```sh
+bash scripts/ios15_baseline.sh 19G71
+bash scripts/ios15_baseline.sh 20H19
+python3 scripts/build_lite.py --prepared
+python3 scripts/check_lite_ios15.py
+```
+
+The second command extracts iOS 16.7 declarations from the iPhone X system
+cryptex. The library links against those declarations. The report compares
+mandatory imports with iOS 15.6 and lists providers it could not check.
+This is a lower bound on compatibility gaps. It does not test runtime behavior,
+Objective-C selectors, or Swift type layouts.
+
+The private workflow caches generated declarations for each OS separately.
+It retains `EncoreApps16.dylib` and `ios15-imports.txt` as a reference artifact
+for seven days after a successful build. The restore images are discarded.
 
 ## Remaining work
 
 The full package still targets iOS 16. Its runtime, package checks, installer,
 launch integration and patcher have not been ported. The generators include
 iOS 16.0, but their checked-in tables still need regeneration and review.
-The legacy mobile library also needs replacements for missing local inputs
-and validation against the iOS 15.6 declarations. Do not install an upstream
-package to test this fork.
+The reference library still targets iOS 16. Do not install it on iOS 15.

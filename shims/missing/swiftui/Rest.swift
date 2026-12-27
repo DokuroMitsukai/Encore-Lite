@@ -1,6 +1,6 @@
+import EncoreDTS
 // The rest of what iOS 17 and 18 added to SwiftUI. Options that only an iPad with a pencil, a window or a hover has, or that iOS 16
 // has no place for, are accepted; the others do what they say.
-import DeveloperToolsSupport
 import Observation
 import SwiftUI
 import Symbols
@@ -265,102 +265,102 @@ public struct TabViewCustomization: Equatable, Sendable, Codable {
 }
 // MARK: - Pictures from an asset catalog, by their generated names
 
-private extension ImageResource { var picture: Image { Image(name, bundle: bundle) } }
+private extension EncoreDTS.ImageResource { var picture: Image { Image(name, bundle: bundle) } }
 
 @available(iOS 17.0, *)
 extension Button where Label == SwiftUI.Label<Text, Image> {
-    public init(_ title: LocalizedStringKey, image: ImageResource, action: @escaping () -> Void) {
+    public init(_ title: LocalizedStringKey, image: EncoreDTS.ImageResource, action: @escaping () -> Void) {
         self.init(action: action) { SwiftUI.Label { Text(title) } icon: { image.picture } }
     }
 }
 
 @available(iOS 17.0, *)
 extension Button where Label == SwiftUI.Label<Text, Image> {
-    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image: ImageResource, action: @escaping () -> Void) {
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image: EncoreDTS.ImageResource, action: @escaping () -> Void) {
         self.init(action: action) { SwiftUI.Label { Text(title) } icon: { image.picture } }
     }
 }
 
 @available(iOS 17.0, *)
 extension Button where Label == SwiftUI.Label<Text, Image> {
-    public init(_ title: LocalizedStringKey, image: ImageResource, role: ButtonRole?, action: @escaping () -> Void) {
+    public init(_ title: LocalizedStringKey, image: EncoreDTS.ImageResource, role: ButtonRole?, action: @escaping () -> Void) {
         self.init(role: role, action: action) { SwiftUI.Label { Text(title) } icon: { image.picture } }
     }
 }
 
 @available(iOS 17.0, *)
 extension Button where Label == SwiftUI.Label<Text, Image> {
-    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image: ImageResource, role: ButtonRole?, action: @escaping () -> Void) {
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image: EncoreDTS.ImageResource, role: ButtonRole?, action: @escaping () -> Void) {
         self.init(role: role, action: action) { SwiftUI.Label { Text(title) } icon: { image.picture } }
     }
 }
 
 @available(iOS 17.0, *)
 extension Menu where Label == SwiftUI.Label<Text, Image>, Content: View {
-    public init(_ title: LocalizedStringKey, image: ImageResource, @ViewBuilder content: () -> Content) {
+    public init(_ title: LocalizedStringKey, image: EncoreDTS.ImageResource, @ViewBuilder content: () -> Content) {
         self.init(content: content) { SwiftUI.Label { Text(title) } icon: { image.picture } }
     }
 }
 
 @available(iOS 17.0, *)
 extension Menu where Label == SwiftUI.Label<Text, Image>, Content: View {
-    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image: ImageResource, @ViewBuilder content: () -> Content) {
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image: EncoreDTS.ImageResource, @ViewBuilder content: () -> Content) {
         self.init(content: content) { SwiftUI.Label { Text(title) } icon: { image.picture } }
     }
 }
 
 @available(iOS 17.0, *)
 extension Menu where Label == SwiftUI.Label<Text, Image>, Content: View {
-    public init(_ title: LocalizedStringKey, image: ImageResource, @ViewBuilder content: () -> Content, primaryAction: @escaping () -> Void) {
+    public init(_ title: LocalizedStringKey, image: EncoreDTS.ImageResource, @ViewBuilder content: () -> Content, primaryAction: @escaping () -> Void) {
         self.init(content: content, label: { SwiftUI.Label { Text(title) } icon: { image.picture } }, primaryAction: primaryAction)
     }
 }
 
 @available(iOS 17.0, *)
 extension Menu where Label == SwiftUI.Label<Text, Image>, Content: View {
-    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image: ImageResource, @ViewBuilder content: () -> Content, primaryAction: @escaping () -> Void) {
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image: EncoreDTS.ImageResource, @ViewBuilder content: () -> Content, primaryAction: @escaping () -> Void) {
         self.init(content: content, label: { SwiftUI.Label { Text(title) } icon: { image.picture } }, primaryAction: primaryAction)
     }
 }
 
 @available(iOS 17.0, *)
 extension Toggle where Label == SwiftUI.Label<Text, Image> {
-    public init(_ title: LocalizedStringKey, image: ImageResource, isOn: Binding<Bool>) {
+    public init(_ title: LocalizedStringKey, image: EncoreDTS.ImageResource, isOn: Binding<Bool>) {
         self.init(isOn: isOn) { SwiftUI.Label { Text(title) } icon: { image.picture } }
     }
 }
 
 @available(iOS 17.0, *)
 extension Toggle where Label == SwiftUI.Label<Text, Image> {
-    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image: ImageResource, isOn: Binding<Bool>) {
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image: EncoreDTS.ImageResource, isOn: Binding<Bool>) {
         self.init(isOn: isOn) { SwiftUI.Label { Text(title) } icon: { image.picture } }
     }
 }
 
 @available(iOS 17.0, *)
 extension Picker where Label == SwiftUI.Label<Text, Image> {
-    public init(_ title: LocalizedStringKey, image: ImageResource, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) {
+    public init(_ title: LocalizedStringKey, image: EncoreDTS.ImageResource, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) {
         self.init(selection: selection, content: content) { SwiftUI.Label { Text(title) } icon: { image.picture } }
     }
 }
 
 @available(iOS 17.0, *)
 extension Picker where Label == SwiftUI.Label<Text, Image> {
-    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image: ImageResource, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) {
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image: EncoreDTS.ImageResource, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) {
         self.init(selection: selection, content: content) { SwiftUI.Label { Text(title) } icon: { image.picture } }
     }
 }
 
 @available(iOS 17.0, *)
 extension ControlGroup {
-    public init<C: View>(_ title: LocalizedStringKey, image: ImageResource, @ViewBuilder content: () -> C) where Content == LabeledControlGroupContent<C, SwiftUI.Label<Text, Image>> {
+    public init<C: View>(_ title: LocalizedStringKey, image: EncoreDTS.ImageResource, @ViewBuilder content: () -> C) where Content == LabeledControlGroupContent<C, SwiftUI.Label<Text, Image>> {
         self.init(content: content) { SwiftUI.Label { Text(title) } icon: { image.picture } }
     }
 }
 
 @available(iOS 17.0, *)
 extension ControlGroup {
-    @_disfavoredOverload public init<C: View, S: StringProtocol>(_ title: S, image: ImageResource, @ViewBuilder content: () -> C) where Content == LabeledControlGroupContent<C, SwiftUI.Label<Text, Image>> {
+    @_disfavoredOverload public init<C: View, S: StringProtocol>(_ title: S, image: EncoreDTS.ImageResource, @ViewBuilder content: () -> C) where Content == LabeledControlGroupContent<C, SwiftUI.Label<Text, Image>> {
         self.init(content: content) { SwiftUI.Label { Text(title) } icon: { image.picture } }
     }
 }

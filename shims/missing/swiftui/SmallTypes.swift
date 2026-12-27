@@ -1,3 +1,4 @@
+import EncoreDTS
 // Small iOS 17 and 18 types: styles, gestures, options and environment values.
 import SwiftUI
 import UIKit
@@ -280,8 +281,8 @@ extension Shape where Self == ButtonBorderShape { public static var buttonBorder
 
 @available(iOS 17.0, *)
 extension Label where Title == Text, Icon == Image {
-    public init(_ titleKey: LocalizedStringKey, image resource: ImageResource) { self.init { Text(titleKey) } icon: { Image(name(of: resource), bundle: bundle(of: resource)) } }
-    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image resource: ImageResource) { self.init { Text(title) } icon: { Image(name(of: resource), bundle: bundle(of: resource)) } }
+    public init(_ titleKey: LocalizedStringKey, image resource: EncoreDTS.ImageResource) { self.init { Text(titleKey) } icon: { Image(name(of: resource), bundle: bundle(of: resource)) } }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image resource: EncoreDTS.ImageResource) { self.init { Text(title) } icon: { Image(name(of: resource), bundle: bundle(of: resource)) } }
 }
-private func name(of resource: ImageResource) -> String { resource.name }
-private func bundle(of resource: ImageResource) -> Bundle { resource.bundle }
+private func name(of resource: EncoreDTS.ImageResource) -> String { resource.name }
+private func bundle(of resource: EncoreDTS.ImageResource) -> Bundle { resource.bundle }

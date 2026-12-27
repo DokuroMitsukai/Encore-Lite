@@ -136,8 +136,10 @@ def compile_all(work, *, mobile=False, diagnostics=()):
         missing_api = pool.submit(build_missing.compile_objects, work)
 
     resources = SHIMS / 'resources'
-    run(common + catalyst + ['-module-name', 'DeveloperToolsSupport', '-emit-module',
-                             '-emit-module-path', 'DeveloperToolsSupport.swiftmodule', resources / 'dts.swift'])
+    # Keep the SDK module visible to UIKit's preview declarations.
+    run(common + catalyst + ['-module-name', 'EncoreDTS', '-Xfrontend', '-module-abi-name',
+                             '-Xfrontend', 'DeveloperToolsSupport', '-emit-module',
+                             '-emit-module-path', 'EncoreDTS.swiftmodule', resources / 'dts.swift'])
     for module, files, obj in [
         ('Observation', (SHIMS / 'observation').glob('*.swift'), 'observation.o'),
         ('EncoreSwiftUIExt', [SHIMS / 'extensions/ext.swift'], 'ext.o'),

@@ -1,3 +1,4 @@
+import EncoreDTS
 // Smaller parts of iOS 17 and 18: conformances of this library's own types, other spellings of what iOS 16 has, and settings
 // that have nothing to act on here.
 import SwiftUI
@@ -100,38 +101,38 @@ extension Picker where Label == Text {
         self.init(title, sources: sources, selection: selection, content: content)
     }
 }
-private extension ImageResource { var label: Image { Image(name, bundle: bundle) } }
+private extension EncoreDTS.ImageResource { var label: Image { Image(name, bundle: bundle) } }
 @available(iOS 17.0, *)
 extension Picker where Label == SwiftUI.Label<Text, Image> {
-    public init(_ titleKey: LocalizedStringKey, image: ImageResource, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content, @ViewBuilder currentValueLabel: () -> some View) {
+    public init(_ titleKey: LocalizedStringKey, image: EncoreDTS.ImageResource, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content, @ViewBuilder currentValueLabel: () -> some View) {
         self.init(selection: selection, content: content) { SwiftUI.Label { Text(titleKey) } icon: { image.label } }
     }
-    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image: ImageResource, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content, @ViewBuilder currentValueLabel: () -> some View) {
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image: EncoreDTS.ImageResource, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content, @ViewBuilder currentValueLabel: () -> some View) {
         self.init(selection: selection, content: content) { SwiftUI.Label { Text(title) } icon: { image.label } }
     }
-    public init<C: RandomAccessCollection>(_ titleKey: LocalizedStringKey, image: ImageResource, sources: C, selection: KeyPath<C.Element, Binding<SelectionValue>>, @ViewBuilder content: () -> Content)
+    public init<C: RandomAccessCollection>(_ titleKey: LocalizedStringKey, image: EncoreDTS.ImageResource, sources: C, selection: KeyPath<C.Element, Binding<SelectionValue>>, @ViewBuilder content: () -> Content)
         where C.Element == Binding<SelectionValue> {
         self.init(sources: sources, selection: selection, content: content) { SwiftUI.Label { Text(titleKey) } icon: { image.label } }
     }
-    @_disfavoredOverload public init<C: RandomAccessCollection, S: StringProtocol>(_ title: S, image: ImageResource, sources: C, selection: KeyPath<C.Element, Binding<SelectionValue>>, @ViewBuilder content: () -> Content)
+    @_disfavoredOverload public init<C: RandomAccessCollection, S: StringProtocol>(_ title: S, image: EncoreDTS.ImageResource, sources: C, selection: KeyPath<C.Element, Binding<SelectionValue>>, @ViewBuilder content: () -> Content)
         where C.Element == Binding<SelectionValue> {
         self.init(sources: sources, selection: selection, content: content) { SwiftUI.Label { Text(title) } icon: { image.label } }
     }
-    public init<C: RandomAccessCollection>(_ titleKey: LocalizedStringKey, image: ImageResource, sources: C, selection: KeyPath<C.Element, Binding<SelectionValue>>, @ViewBuilder content: () -> Content,
+    public init<C: RandomAccessCollection>(_ titleKey: LocalizedStringKey, image: EncoreDTS.ImageResource, sources: C, selection: KeyPath<C.Element, Binding<SelectionValue>>, @ViewBuilder content: () -> Content,
                                            @ViewBuilder currentValueLabel: () -> some View) where C.Element == Binding<SelectionValue> {
         self.init(sources: sources, selection: selection, content: content) { SwiftUI.Label { Text(titleKey) } icon: { image.label } }
     }
-    @_disfavoredOverload public init<C: RandomAccessCollection, S: StringProtocol>(_ title: S, image: ImageResource, sources: C, selection: KeyPath<C.Element, Binding<SelectionValue>>, @ViewBuilder content: () -> Content,
+    @_disfavoredOverload public init<C: RandomAccessCollection, S: StringProtocol>(_ title: S, image: EncoreDTS.ImageResource, sources: C, selection: KeyPath<C.Element, Binding<SelectionValue>>, @ViewBuilder content: () -> Content,
                                                                                    @ViewBuilder currentValueLabel: () -> some View) where C.Element == Binding<SelectionValue> {
         self.init(sources: sources, selection: selection, content: content) { SwiftUI.Label { Text(title) } icon: { image.label } }
     }
 }
 @available(iOS 17.0, *)
 extension Toggle where Label == SwiftUI.Label<Text, Image> {
-    public init<C: RandomAccessCollection>(_ titleKey: LocalizedStringKey, image: ImageResource, sources: C, isOn: KeyPath<C.Element, Binding<Bool>>) {
+    public init<C: RandomAccessCollection>(_ titleKey: LocalizedStringKey, image: EncoreDTS.ImageResource, sources: C, isOn: KeyPath<C.Element, Binding<Bool>>) {
         self.init(sources: sources, isOn: isOn) { SwiftUI.Label { Text(titleKey) } icon: { image.label } }
     }
-    @_disfavoredOverload public init<S: StringProtocol, C: RandomAccessCollection>(_ title: S, image: ImageResource, sources: C, isOn: KeyPath<C.Element, Binding<Bool>>) {
+    @_disfavoredOverload public init<S: StringProtocol, C: RandomAccessCollection>(_ title: S, image: EncoreDTS.ImageResource, sources: C, isOn: KeyPath<C.Element, Binding<Bool>>) {
         self.init(sources: sources, isOn: isOn) { SwiftUI.Label { Text(title) } icon: { image.label } }
     }
 }

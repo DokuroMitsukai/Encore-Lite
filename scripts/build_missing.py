@@ -232,7 +232,7 @@ def compile_objects(work, modern=False):
             sw(mod, ['swiftui/ported/%s.swift' % source], source + '.o', abi)
     else:
         # The generated names of an app's pictures: a type whose name the SDK keeps to itself.
-        module('DeveloperToolsSupport', ROOT / 'shims/resources/dts.swift', 'DeveloperToolsSupport')
+        module('EncoreDTS', ROOT / 'shims/resources/dts.swift', 'DeveloperToolsSupport')
         sw('EncoreSwiftUIMissing', ['swiftui/%s.swift' % n for n in ('Keyframes', 'Animators', 'Scrolling', 'Shaders', 'ShaderEffects', 'Styles',
                                     'TextLayout', 'Modifiers', 'SymbolEffects', 'Tabs', 'CustomAnimations', 'SmallTypes', 'Unavailable', 'Mesh', 'Rest', 'Conformances', 'Paths', 'SmallValues', 'Transactions', 'TimeText', 'MoreValues', 'MoreAPI', 'Later', 'AnimatorModifiers',
                                     'GestureRepresentable')], 'swiftui.o', 'SwiftUI')
