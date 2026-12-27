@@ -13,7 +13,7 @@ folder = ROOT / 'build/ios15/19G71/tbds'
 if not (folder / 'SwiftUI.tbd').is_file():
     raise SystemExit('Missing iOS 15.6 declarations')
 listing = subprocess.check_output(['nm', '-m', out / 'EncoreApps16.dylib'], text=True)
-missing = sorted(absent_imports(listing, folder))
+missing = sorted(absent_imports(listing, folder, binary=out / 'EncoreApps16.dylib'))
 providers = set(re.findall(r'\(undefined\) external \S+ \(from ([^)]*)\)', listing))
 unknown = sorted(lib for lib in providers if provider_declaration(folder, lib) is None)
 counts = Counter(line.rsplit(' ', 1)[1] for line in missing)
@@ -43,3 +43,5 @@ if absent_loads:
     raise SystemExit('Strong load commands absent from iOS 15.6: ' + ', '.join(absent_loads))
 if minos is None or minos > 0x0f0600:
     raise SystemExit('Minimum OS is above iOS 15.6')
+if missing:
+    raise SystemExit(f'{len(missing)} mandatory imports missing from iOS 15.6')

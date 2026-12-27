@@ -5,12 +5,14 @@ from hashlib import sha256
 from pathlib import Path
 import os
 import re
+import struct
 import subprocess
 import sys
 import tempfile
 
 import compat_symbols
 from apple_platform import target_platform
+from macho import lib_leaf
 from pack_symbols import package
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -151,6 +153,8 @@ IOS15_WEAK_IMPORTS = {
     '_$s7SwiftUI19UIViewRepresentablePAAE12sizeThatFits_6uiView7contextSo6CGSizeVSgAA08ProposedI4SizeV_0C4TypeQzAA0cD7ContextVyxGtF',
     '_$s7SwiftUI5ShapeP12sizeThatFitsySo6CGSizeVAA16ProposedViewSizeVFTq',
     '_$s7SwiftUI5ShapePAAE12sizeThatFitsySo6CGSizeVAA16ProposedViewSizeVF',
+    '_$s5UIKit13UIContentViewP8supportsySbAA0B13Configuration_pFTq',
+    '_$s5UIKit13UIContentViewPAAE8supportsySbAA0B13Configuration_pF',
 }
 
 def compile_all(work, *, mobile=False, diagnostics=()):
@@ -356,7 +360,7 @@ exports:
         # iOS 16.0 has it as a private framework: its names come from the one the app loaded (encore_present_path in the patcher).
         if '(from ActivityKit)' in imports:
             raise ValueError('ActivityKit is bound to its public path, which iOS 16.0 does not have')
-        absent = absent_imports(imports)
+        absent = absent_imports(imports, binary=result)
         if absent:
             raise ValueError('iOS 16 does not have: ' + repr(absent))
     if mobile:
@@ -401,7 +405,24 @@ def provider_declaration(folder, library):
     return files[0] if files else None
 
 
-def absent_imports(listing, folder=ROOT / 'build/sdk131/ios16_tbds'):
+def reexported_libraries(binary):
+    """Install names of libraries a thin arm64 dylib re-exports."""
+    data = Path(binary).read_bytes()
+    if len(data) < 32 or struct.unpack_from('<I', data, 0)[0] != 0xfeedfacf:
+        return []
+    ncmds = struct.unpack_from('<I', data, 16)[0]
+    off, paths = 32, []
+    for _ in range(ncmds):
+        cmd, size = struct.unpack_from('<II', data, off)
+        if cmd == 0x8000001F:  # LC_REEXPORT_DYLIB
+            start = off + struct.unpack_from('<I', data, off + 8)[0]
+            end = data.index(b'\0', start, off + size)
+            paths.append(data[start:end].decode())
+        off += size
+    return paths
+
+
+def absent_imports(listing, folder=ROOT / 'build/sdk131/ios16_tbds', binary=None):
     """Mandatory imports that iOS 16 does not have in the library they are bound to. One of them keeps every app from launching."""
     names = {}
 
@@ -416,9 +437,22 @@ def absent_imports(listing, folder=ROOT / 'build/sdk131/ios16_tbds'):
                     for path in re.findall(r"'([^']+)'", listed):
                         names[library] = names[library] | exported(Path(path).name.replace('.dylib', '') if not path.endswith('.dylib') else Path(path).stem)
         return names[library]
-    return ['%s (%s)' % (name, library) for name, library in re.findall(r'\(undefined\) external (\S+) \(from ([^)]*)\)', listing)
-            if exported(library) and name not in exported(library) and name.replace('_OBJC_CLASS_$_', '') not in exported(library)
-            and name.replace('_OBJC_METACLASS_$_', '') not in exported(library)]
+    missing = ['%s (%s)' % (name, library) for name, library in re.findall(r'\(undefined\) external (\S+) \(from ([^)]*)\)', listing)
+               if exported(library) and name not in exported(library) and name.replace('_OBJC_CLASS_$_', '') not in exported(library)
+               and name.replace('_OBJC_METACLASS_$_', '') not in exported(library)]
+    if binary:
+        # Ordinal-zero ("this-image") imports are resolved through the dylib's
+        # own exports and its LC_REEXPORT_DYLIB dependencies. Check the latter
+        # against the host declarations as well: a symbol absent on the host
+        # still fails dyld with "Expected in: <compat dylib>".
+        available = set()
+        for path in reexported_libraries(binary):
+            available |= exported(lib_leaf(path))
+        for name in re.findall(r'^\s*\(undefined\) external (\S+)\s*$', listing, re.M):
+            if name in available or name.replace('_OBJC_CLASS_$_', '') in available or name.replace('_OBJC_METACLASS_$_', '') in available:
+                continue
+            missing.append('%s (%s)' % (name, lib_leaf(binary)))
+    return missing
 
 
 def weaken_flat_imports(path):

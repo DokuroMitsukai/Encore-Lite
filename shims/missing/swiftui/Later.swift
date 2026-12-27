@@ -246,10 +246,23 @@ extension EncoreSwiftUIMissing::ShaderLibrary {
 private func combined<A: Shape, B: Shape>(_ a: A, _ b: B, _ rect: CGRect, _ eoFill: Bool, _ operation: (CGPath) -> (CGPath, CGPathFillRule) -> CGPath) -> Path {
     Path(operation(a.path(in: rect).cgPath)(b.path(in: rect).cgPath, eoFill ? .evenOdd : .winding))
 }
+#if ENCORE_IOS15
+private func encoreCombinedPaths<A: Shape, B: Shape>(_ a: A, _ b: B, _ rect: CGRect) -> Path {
+    var path = a.path(in: rect)
+    path.addPath(b.path(in: rect))
+    return path
+}
+#endif
 @available(iOS 17.0, *)
 @frozen public struct _ShapeUnion<T: Shape, U: Shape>: Shape {
     var lhs: T, rhs: U, eoFill: Bool
-    nonisolated public func path(in rect: CGRect) -> Path { combined(lhs, rhs, rect, eoFill, CGPath.union(_:using:)) }
+    nonisolated public func path(in rect: CGRect) -> Path {
+#if ENCORE_IOS15
+        encoreCombinedPaths(lhs, rhs, rect)
+#else
+        combined(lhs, rhs, rect, eoFill, CGPath.union(_:using:))
+#endif
+    }
     nonisolated public func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
 #if ENCORE_IOS15
         proposal.replacingUnspecifiedDimensions()
@@ -265,7 +278,13 @@ private func combined<A: Shape, B: Shape>(_ a: A, _ b: B, _ rect: CGRect, _ eoFi
 @available(iOS 17.0, *)
 @frozen public struct _ShapeIntersection<T: Shape, U: Shape>: Shape {
     var lhs: T, rhs: U, eoFill: Bool
-    nonisolated public func path(in rect: CGRect) -> Path { combined(lhs, rhs, rect, eoFill, CGPath.intersection(_:using:)) }
+    nonisolated public func path(in rect: CGRect) -> Path {
+#if ENCORE_IOS15
+        Path()
+#else
+        combined(lhs, rhs, rect, eoFill, CGPath.intersection(_:using:))
+#endif
+    }
     nonisolated public func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
 #if ENCORE_IOS15
         proposal.replacingUnspecifiedDimensions()
@@ -281,7 +300,13 @@ private func combined<A: Shape, B: Shape>(_ a: A, _ b: B, _ rect: CGRect, _ eoFi
 @available(iOS 17.0, *)
 @frozen public struct _ShapeSymmetricDifference<T: Shape, U: Shape>: Shape {
     var lhs: T, rhs: U, eoFill: Bool
-    nonisolated public func path(in rect: CGRect) -> Path { combined(lhs, rhs, rect, eoFill, CGPath.symmetricDifference(_:using:)) }
+    nonisolated public func path(in rect: CGRect) -> Path {
+#if ENCORE_IOS15
+        encoreCombinedPaths(lhs, rhs, rect)
+#else
+        combined(lhs, rhs, rect, eoFill, CGPath.symmetricDifference(_:using:))
+#endif
+    }
     nonisolated public func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
 #if ENCORE_IOS15
         proposal.replacingUnspecifiedDimensions()
@@ -297,7 +322,13 @@ private func combined<A: Shape, B: Shape>(_ a: A, _ b: B, _ rect: CGRect, _ eoFi
 @available(iOS 17.0, *)
 @frozen public struct _ShapeLineIntersection<T: Shape, U: Shape>: Shape {
     var lhs: T, rhs: U, eoFill: Bool
-    nonisolated public func path(in rect: CGRect) -> Path { combined(lhs, rhs, rect, eoFill, CGPath.lineIntersection(_:using:)) }
+    nonisolated public func path(in rect: CGRect) -> Path {
+#if ENCORE_IOS15
+        Path()
+#else
+        combined(lhs, rhs, rect, eoFill, CGPath.lineIntersection(_:using:))
+#endif
+    }
     nonisolated public func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
 #if ENCORE_IOS15
         proposal.replacingUnspecifiedDimensions()
@@ -313,7 +344,13 @@ private func combined<A: Shape, B: Shape>(_ a: A, _ b: B, _ rect: CGRect, _ eoFi
 @available(iOS 17.0, *)
 @frozen public struct _ShapeLineSubtraction<T: Shape, U: Shape>: Shape {
     var lhs: T, rhs: U, eoFill: Bool
-    nonisolated public func path(in rect: CGRect) -> Path { combined(lhs, rhs, rect, eoFill, CGPath.lineSubtracting(_:using:)) }
+    nonisolated public func path(in rect: CGRect) -> Path {
+#if ENCORE_IOS15
+        lhs.path(in: rect)
+#else
+        combined(lhs, rhs, rect, eoFill, CGPath.lineSubtracting(_:using:))
+#endif
+    }
     nonisolated public func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
 #if ENCORE_IOS15
         proposal.replacingUnspecifiedDimensions()
