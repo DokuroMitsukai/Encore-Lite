@@ -107,13 +107,18 @@ The iOS 15 build profile gates out AppIntents, Charts, CoreTransferable and
 StringProcessing shims and replaces StringProcessing overloads (`contains`,
 `replacing`) with iOS 15-safe calls.
 
-Nine new SwiftUI protocol-requirement descriptors and default implementations
-(`EnvironmentKey._valuesEqual`, `ToolbarContent._makeToolbarContent`,
-`UIViewRepresentable.sizeThatFits` and `Shape.sizeThatFits`) are weak-linked to
-NULL in `scripts/macho.py`; iOS 15's Swift runtime skips NULL resilient witness
-requirements, while newer systems bind the real SwiftUI symbols. The built
-dylib now carries `minos 15.6`. `check_lite_ios15.py` fails on any strong load
-command absent from iOS 15.6 declarations and on a minimum OS above 15.6.
+New protocol-requirement descriptors and default implementations added after
+iOS 15.6 (`EnvironmentKey._valuesEqual`, `ToolbarContent._makeToolbarContent`,
+`UIViewRepresentable.sizeThatFits`, `Shape.sizeThatFits` and UIKit's
+`UIContentView.supports(_:)`) are weak-linked to NULL in `scripts/macho.py`;
+iOS 15's Swift runtime skips NULL resilient witness requirements, while newer
+systems bind the real symbols. `EncoreEmptyStateView` implements
+`UIContentView.supports(_:)` explicitly, and `Path` boolean operations have
+iOS 15 fallbacks instead of calling iOS 16 CoreGraphics overlay symbols. The
+built dylib carries `minos 15.6`. `check_lite_ios15.py` now also resolves
+ordinal-zero (`this-image`) imports against the dylib's re-exported libraries
+and fails on any missing mandatory import, any strong absent load, or a
+minimum OS above 15.6.
 
 Known iOS 15 fallbacks: shader effects display their content unchanged, Search
 token overloads ignore tokens, `TimeDataSource` timers format once, the
