@@ -359,23 +359,25 @@ def _provider_leaf(install_name):
     return base
 
 
-def provider_declaration(folder, library):
-    """The .tbd for an nm provider name, including versioned /usr/lib names."""
+def provider_declarations(folder, library):
+    """All .tbd files for an nm provider name (versioned /usr/lib names included)."""
     folder = Path(folder)
-    for suffix in ('.tbd', '.dylib.tbd'):
-        candidate = folder / (library + suffix)
-        if candidate.exists():
-            return candidate
     key = str(folder)
     if key not in _provider_files:
         index = {}
         for path in sorted(folder.glob('*.tbd')):
             text = path.read_text(errors='ignore')
             match = re.search(r"install-name:\s*'([^']+)'", text)
-            if match:
-                index.setdefault(_provider_leaf(match.group(1)), path)
+            leaf = _provider_leaf(match.group(1) if match else path.name[:-4])
+            index.setdefault(leaf, []).append(path)
         _provider_files[key] = index
-    return _provider_files[key].get(library)
+    return _provider_files[key].get(library, [])
+
+
+def provider_declaration(folder, library):
+    """The first .tbd for an nm provider name, or None."""
+    files = provider_declarations(folder, library)
+    return files[0] if files else None
 
 
 def absent_imports(listing, folder=ROOT / 'build/sdk131/ios16_tbds'):
@@ -384,13 +386,14 @@ def absent_imports(listing, folder=ROOT / 'build/sdk131/ios16_tbds'):
 
     def exported(library):
         if library not in names:
-            file = provider_declaration(folder, library)
-            text = file.read_text(errors='ignore') if file else ''
+            files = provider_declarations(folder, library)
             names[library] = set()      # libraries can re-export each other
-            names[library] = set(re.findall(r'[\w$.]+', text))
-            for listed in re.findall(r'reexported-libraries:.*?libraries:\s*\[(.*?)\]', text, re.S):
-                for path in re.findall(r"'([^']+)'", listed):
-                    names[library] = names[library] | exported(Path(path).name.replace('.dylib', '') if not path.endswith('.dylib') else Path(path).stem)
+            for file in files:
+                text = file.read_text(errors='ignore')
+                names[library] = names[library] | set(re.findall(r'[\w$.]+', text))
+                for listed in re.findall(r'reexported-libraries:.*?libraries:\s*\[(.*?)\]', text, re.S):
+                    for path in re.findall(r"'([^']+)'", listed):
+                        names[library] = names[library] | exported(Path(path).name.replace('.dylib', '') if not path.endswith('.dylib') else Path(path).stem)
         return names[library]
     return ['%s (%s)' % (name, library) for name, library in re.findall(r'\(undefined\) external (\S+) \(from ([^)]*)\)', listing)
             if exported(library) and name not in exported(library) and name.replace('_OBJC_CLASS_$_', '') not in exported(library)

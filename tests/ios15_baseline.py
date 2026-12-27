@@ -41,6 +41,14 @@ class BaselineTests(unittest.TestCase):
             self.assertEqual(base.absent_imports(listing, folder), ['_absent (libicucore)'])
             self.assertEqual(base.provider_declaration(folder, 'libicucore').name, 'libicucore.A.dylib.tbd')
 
+    def test_duplicate_provider_declarations_union(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / 'libobjc.dylib.tbd').write_text("install-name: '/usr/lib/libobjc.dylib'\nsymbols: [ _a ]")
+            (folder / 'libobjc.A.dylib.tbd').write_text("install-name: '/usr/lib/libobjc.A.dylib'\nsymbols: [ _b ]")
+            listing = '(undefined) external _a (from libobjc)\n(undefined) external _b (from libobjc)\n(undefined) external _c (from libobjc)'
+            self.assertEqual(base.absent_imports(listing, folder), ['_c (libobjc)'])
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -29,7 +29,13 @@ public func encoreSubscriptionPeriod(unit: Product.SubscriptionPeriod.Unit, valu
 }
 
 @_silgen_name("$s8StoreKit7MessageV6ReasonV12billingIssueAEvgZ")
-public func encoreBillingIssue() -> StoreKit.Message.Reason { StoreKit.Message.Reason(rawValue: 2) }
+public func encoreBillingIssue() -> StoreKit.Message.Reason {
+#if ENCORE_IOS15
+    fatalError("StoreKit messages are unavailable on iOS 15.6")
+#else
+    StoreKit.Message.Reason(rawValue: 2)
+#endif
+}
 
 // ---- Network (16.4): NWError as an NSError
 

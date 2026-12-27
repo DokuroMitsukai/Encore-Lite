@@ -52,6 +52,8 @@ def compile_objects(work, modern=False):
     ios = sdk + '/System/iOSSupport'
     swift = ['xcrun', 'swiftc', '-sdk', sdk, '-O', '-whole-module-optimization', '-enable-library-evolution',
              '-parse-as-library', '-target-cpu', 'apple-a9', '-Xfrontend', '-disable-autolink-framework', '-Xfrontend', 'ActivityKit']
+    if not modern:
+        swift += ['-D', 'ENCORE_IOS15']
     cat = ['-target', 'arm64-apple-ios16.0-macabi', '-F', ios + '/System/Library/Frameworks', '-I', ios + '/usr/include',
            '-Xfrontend', '-disable-autolink-framework', '-Xfrontend', 'AppKit']
     desk = ['-target', 'arm64-apple-macosx13.0']
