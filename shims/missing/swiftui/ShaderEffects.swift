@@ -67,12 +67,12 @@ final class EncoreShaders: @unchecked Sendable {
             // Linking does not compare the parameters, and a function called with others than its own draws noise.
             if let real = Self.parameters(function) {
                 // What stands for a layer differs, so only the end is compared then.
-                let first = kind == .distortion || kind == .fill ? "2" : kind == .color ? "2c" : "", given = first + kinds.map { "ACD".firstIndex(of: $0) != nil ? "Pi" : $0 }.joined()
+                let first = kind == .distortion || kind == .fill ? "2" : kind == .color ? "2c" : "", given = first + kinds.map { "ACD".range(of: $0) != nil ? "Pi" : $0 }.joined()
                 guard Self.fits(kind == .layer ? String(real.suffix(given.count)) : real, given) else { throw CocoaError(.featureUnsupported, userInfo: ["wants": real, "given": given]) }
             }
             var problem: any Error = CocoaError(.featureUnsupported)
             // An app may take its pointers in either of the two places Metal has for data that is only read.
-            for space in kinds.contains(where: { "ACD".firstIndex(of: $0) != nil }) ? ["device", "constant"] : ["device"] {
+            for space in kinds.contains(where: { "ACD".range(of: $0) != nil }) ? ["device", "constant"] : ["device"] {
                 do {
                     let around = try device.makeLibrary(source: Self.source(name, kind, kinds, space), options: nil)
                     let linked = MTLLinkedFunctions(), wanted = MTLComputePipelineDescriptor()
