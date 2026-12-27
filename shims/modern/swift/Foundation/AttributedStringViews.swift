@@ -579,7 +579,7 @@ extension AttributeContainer {
         inheritedByAddedText ? self : AttributeContainer()
     }
 
-    public func filter(runBoundaries: AttributedString.AttributeRunBoundaries?) -> AttributeContainer {
+    public func filter(runBoundaries: AttributedString.EncoreFoundationSeam::AttributeRunBoundaries?) -> AttributeContainer {
         runBoundaries == nil ? self : AttributeContainer()
     }
 #else

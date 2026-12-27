@@ -81,15 +81,6 @@ jobs:
           python3 scripts/build_mobile.py --check-inputs
           python3 -m pip install numpy
           brew install opus
-      - name: Inspect Foundation interface
-        run: |
-          sdk="$(xcrun --sdk iphoneos --show-sdk-path)"
-          f="$sdk/System/Library/Frameworks/Foundation.framework/Modules/Foundation.swiftmodule/arm64-apple-ios.swiftinterface"
-          if [ -f "$f" ]; then
-            grep -n -A35 -E 'struct LocalizationOptions|struct AttributeRunBoundaries' "$f" | head -120
-          else
-            find "$(xcode-select -p)" -path '*Foundation.framework*' -name '*.swiftinterface' 2>/dev/null | head -5
-          fi
       - run: python3 scripts/build_lite.py --prepared
       - run: |
           xcrun vtool -show-build build/mobile/EncoreApps16.dylib
