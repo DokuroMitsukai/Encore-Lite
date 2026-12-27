@@ -1,14 +1,18 @@
-"""Route Foundation imports to the library that provides them on iOS 15.6.
+"""Route imports to the library that provides them on iOS 15.6.
 
-The modern SDK links Swift Foundation APIs into Foundation.framework; iOS 15.6 keeps the
-older Swift overlay in /usr/lib/swift/libswiftFoundation.dylib.  Build a Foundation stub
-from the newer exports minus the moved symbols, and a libswiftFoundation stub with them.
+Modern SDKs fold Swift overlays into frameworks; iOS 15.6 keeps some in
+/usr/lib/swift/libswift*.dylib.  Build framework stubs without the moved
+symbols and overlay stubs with them.
 """
 from pathlib import Path
 import re
 
 FOUNDATION = '/System/Library/Frameworks/Foundation.framework/Foundation'
 OVERLAY = '/usr/lib/swift/libswiftFoundation.dylib'
+COREDATA = '/System/Library/Frameworks/CoreData.framework/CoreData'
+COREDATA_OVERLAY = '/usr/lib/swift/libswiftCoreData.dylib'
+CORE_FOUNDATION_OVERLAY = '/usr/lib/swift/libswiftCoreFoundation.dylib'
+CORE_GRAPHICS_OVERLAY = '/usr/lib/swift/libswiftCoreGraphics.dylib'
 ICU = '/usr/lib/libicucore.A.dylib'
 ICU_SYMBOLS = {'_uloc_addLikelySubtags', '_uloc_minimizeSubtags', '_uloc_toLanguageTag'}
 
@@ -29,33 +33,54 @@ def write_stub(path, install_name, symbols):
                     % (install_name, entries))
 
 
-def prepare_link_stubs(work, ios15_tbds, ios16_tbds):
-    """Return the -F directory and the overlay stub to link for an iOS 15.6 host."""
-    ios15, ios16, work = (Path(p) for p in (ios15_tbds, ios16_tbds, work))
-    old_foundation = read_symbols(ios15 / 'Foundation.tbd')
-    overlay_file = ios15 / 'libswiftFoundation.dylib.tbd'
-    if not overlay_file.is_file():
-        raise FileNotFoundError(overlay_file)
-    old_overlay = read_symbols(overlay_file)
-    new_foundation = read_symbols(ios16 / 'Foundation.tbd')
-    routed = old_overlay - old_foundation
-    if not routed:
-        raise ValueError('No Foundation symbols found in the iOS 15.6 Swift overlay')
-    # iOS 16's Foundation declaration includes re-exports from libobjc and other
-    # libraries; keep those bound to their iOS 15.6 providers.
+def _route_framework(ios15, ios16, link, framework, overlay_file, overlay_path,
+                     exclude, libraries):
+    old_framework = read_symbols(ios15 / (framework + '.tbd'))
+    old_overlay = read_symbols(ios15 / overlay_file)
+    new_framework = read_symbols(ios16 / (framework + '.tbd'))
+    routed = old_overlay - old_framework
     other = set()
     for path in ios15.glob('*.tbd'):
-        if path.name not in ('Foundation.tbd', 'libswiftFoundation.dylib.tbd'):
+        if path.name not in exclude:
             other |= read_symbols(path)
-    # libobjc is not in the generated declaration folder, yet iOS 16's
-    # Foundation export list also lists its runtime entry points.
-    runtime = {name for name in new_foundation if name.startswith('_objc_')}
+    # iOS 16's framework declaration includes libobjc and other re-exports.
+    runtime = {name for name in new_framework if name.startswith('_objc_')}
+    write_stub(link / (framework + '.framework') / (framework + '.tbd'),
+               f'/System/Library/Frameworks/{framework}.framework/{framework}',
+               old_framework | (new_framework - routed - other - runtime))
+    overlay = link / overlay_file
+    write_stub(overlay, overlay_path, routed)
+    libraries.append(overlay)
+    return routed
+
+
+def prepare_link_stubs(work, ios15_tbds, ios16_tbds):
+    """Return the -F directory and extra link library stubs for an iOS 15.6 host."""
+    ios15, ios16, work = (Path(p) for p in (ios15_tbds, ios16_tbds, work))
     link = work / 'ios15-link'
-    write_stub(link / 'Foundation.framework/Foundation.tbd', FOUNDATION,
-               old_foundation | (new_foundation - routed - other - runtime))
-    overlay = link / 'libswiftFoundation.dylib.tbd'
-    write_stub(overlay, OVERLAY, routed)
+    libraries = []
+    routed = _route_framework(
+        ios15, ios16, link, 'Foundation', 'libswiftFoundation.dylib.tbd', OVERLAY,
+        {'Foundation.tbd', 'libswiftFoundation.dylib.tbd'}, libraries)
+    if not routed:
+        raise ValueError('No Foundation symbols found in the iOS 15.6 Swift overlay')
+    routed_coredata = _route_framework(
+        ios15, ios16, link, 'CoreData', 'libswiftCoreData.dylib.tbd', COREDATA_OVERLAY,
+        {'CoreData.tbd', 'libswiftCoreData.dylib.tbd'}, libraries)
+    # CGFloat moved from libswiftCoreGraphics into libswiftCoreFoundation.
+    old_cf = read_symbols(ios15 / 'libswiftCoreFoundation.dylib.tbd') \
+        if (ios15 / 'libswiftCoreFoundation.dylib.tbd').is_file() else set()
+    old_cg = read_symbols(ios15 / 'libswiftCoreGraphics.dylib.tbd') \
+        if (ios15 / 'libswiftCoreGraphics.dylib.tbd').is_file() else set()
+    moved_cg = old_cg - old_cf
+    if old_cf:
+        core_foundation = link / 'libswiftCoreFoundation.dylib.tbd'
+        write_stub(core_foundation, CORE_FOUNDATION_OVERLAY, old_cf)
+        libraries.append(core_foundation)
     icu = link / 'libicucore.A.dylib.tbd'
     write_stub(icu, ICU, ICU_SYMBOLS)
-    return {'frameworks': link, 'overlay': overlay, 'icu': icu,
-            'libraries': [overlay, icu], 'routed': routed}
+    libraries.append(icu)
+    return {'frameworks': link, 'overlay': link / 'libswiftFoundation.dylib.tbd',
+            'coredata_overlay': link / 'libswiftCoreData.dylib.tbd',
+            'routed': routed, 'routed_coredata': routed_coredata,
+            'moved_coregraphics': moved_cg, 'libraries': libraries}

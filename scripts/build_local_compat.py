@@ -297,8 +297,18 @@ def compile_all(work, *, mobile=False, diagnostics=()):
                 reexports.append(f'-Wl,-reexport_library,{declaration}')
             else:
                 objects.append(declaration)
+        stubs = None
+        extra_frameworks = []
+        if mobile:
+            import ios15_foundation
+            ios15 = Path(os.environ.get('ENCORE_IOS15_TBDS', str(ROOT / 'build/ios15/19G71/tbds'))).resolve()
+            stubs = ios15_foundation.prepare_link_stubs(work, ios15, declarations)
         for overlay in ('CoreGraphics', 'HealthKit', 'PhotosUI'):
             decl = work / f'libswift{overlay}.tbd'
+            symbols = ['_encore_reexport_dummy']
+            if overlay == 'CoreGraphics' and stubs:
+                symbols = sorted(set(symbols) | stubs['moved_coregraphics'])
+            entries = ', '.join("'%s'" % name for name in symbols)
             # These overlays are re-exported by install name only.
             decl.write_text(f"""--- !tapi-tbd
 tbd-version: 4
@@ -307,15 +317,11 @@ install-name: '/usr/lib/swift/libswift{overlay}.dylib'
 current-version: 1.0.0
 exports:
   - targets: [ arm64-macos ]
-    symbols: [ _encore_reexport_dummy ]
+    symbols: [ {entries} ]
 ...
 """)
             reexports.append(f'-Wl,-reexport_library,{decl}')
-    extra_frameworks = []
-    if mobile:
-        import ios15_foundation
-        ios15 = Path(os.environ.get('ENCORE_IOS15_TBDS', str(ROOT / 'build/ios15/19G71/tbds'))).resolve()
-        stubs = ios15_foundation.prepare_link_stubs(work, ios15, declarations)
+    if mobile and stubs:
         objects.extend(stubs['libraries'])
         extra_frameworks = ['-F', str(stubs['frameworks'])]
     run(['clang', '-target', 'arm64-apple-macosx14.0', '-mcpu=apple-a9', '-isysroot', sdk, *extra_frameworks, '-F', frameworks,
