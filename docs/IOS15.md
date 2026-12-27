@@ -78,7 +78,9 @@ the three `AttributedStringKey` default properties, and the
 identifier expansion/minimization uses ICU through a `libicucore.A.dylib` link
 stub in `scripts/ios15_foundation.py`. The filter methods in
 `AttributedStringViews.swift` avoid the new key requirements on this host;
-`AttributedStringKeyDescriptors.s` keeps the conformance metadata well-formed.
+`AttributedStringKeyDescriptors.s` exports those requirement descriptors as
+NULL so the Swift runtime skips them instead of aborting on descriptors outside
+iOS 15.6's protocol requirement array.
 
 `shims/older15/runtime/Duration16.swift` backports `Swift.Duration` with the
 upstream layout and Codable format. The extended-existential runtime calls are
