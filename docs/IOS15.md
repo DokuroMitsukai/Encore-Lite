@@ -84,13 +84,22 @@ stub in `scripts/ios15_foundation.py`. The filter methods in
 upstream layout and Codable format. The extended-existential runtime calls are
 avoided (SwiftData opens the backing existential generically; Foundation
 descriptions omit the expression on iOS 15; the type-name decoder resolves the
-runtime functions with `dlsym`). Only one Foundation import remains
-(`AttributedString.LocalizationOptions.init()`); the total is 130 missing
-imports (`libswiftCore` is at 0).
+runtime functions with `dlsym`).
 
-`python3 scripts/compare_foundation_ios15.py` classifies any remaining
-Foundation imports by whether iOS 15.6's Swift Foundation overlay provides
-them or they are iOS 16 additions.
+`shims/older15/runtime/ObjCRetainThunks.s` supplies the `objc_retain_x*` /
+`objc_release_x*` register thunks and `objc_claimAutoreleasedReturnValue` that
+Catalyst-built ARC code references but iOS 15.6's libobjc does not export.
+CoreData and the CoreGraphics `CGFloat` symbols are routed to
+`libswiftCoreData.dylib` and `libswiftCoreGraphics.dylib` by
+`scripts/ios15_foundation.py`. `scripts/build_ios16_tbds.py` now also extracts
+libSystem, libc++, libobjc and libicucore declarations, and provider lookup
+resolves versioned library names and unions duplicate declarations.
+
+The library now has **103 missing mandatory imports, all from SwiftUI**;
+Foundation, libswiftCore, CoreData, CoreGraphics, MapKit, StoreKit, WidgetKit,
+CoreFoundation and libswift_Concurrency are at zero. Four providers are still
+unchecked because they are absent from the iOS 15.6 cache: AppIntents, Charts,
+CoreTransferable and libswift_StringProcessing (234 potential imports).
 
 ## Remaining work
 
