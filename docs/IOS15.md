@@ -155,9 +155,9 @@ the system share sheet automatically.
 
 On iPhone X iOS 15.6 (19G71), `EncoreCompatFixture` reported PASS with 18/18
 test imports bound to `EncoreApps16.dylib`, all checks passing, and the SwiftUI
-counter updating from 0 to 2 while tapping Increment across two observed launches
-(PID 31296, launch 2). A third clean cold launch is still needed to finish this
-milestone.
+counter updating from 0 to 2 while tapping Increment. Three clean cold launches
+passed (the second report showed PID 31296, launch 2; a third launch also
+worked), completing the typed-app milestone.
 
 The fixture also exposed and fixed two missing shims: the iOS 16 optional
 `Font.system(size:weight:design:)` SwiftUI overload and
@@ -171,8 +171,8 @@ launch integration and patcher have not been ported. The generators include
 iOS 16.0, but their checked-in tables still need regeneration and review.
 The reference library is built with `minos 15.6` and has no missing mandatory
 imports or strong loads. `EncoreLoaderProbe` and `EncoreCompatFixture` have
-PASSED on an iPhone X with iOS 15.6 (19G71). After the third fixture cold
-launch, the next milestone is a minimal offline patcher built from
-`scripts/rewrite_app.py` and an unencrypted iOS 16 fixture build; for a real
-App Store app, Todoist or Buffer are the lightest upstream-tested candidates,
-but they need the iOS 15 installer and patcher first.
+PASSED on an iPhone X with iOS 15.6 (19G71). The next milestone is a minimal
+offline patcher built from `scripts/rewrite_app.py` and an unencrypted iOS 16
+fixture build; for a real App Store app, Todoist or Buffer are the lightest
+upstream-tested candidates, but they need the iOS 15 installer and patcher
+first.
