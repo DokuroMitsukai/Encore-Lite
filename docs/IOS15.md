@@ -164,15 +164,44 @@ The fixture also exposed and fixed two missing shims: the iOS 16 optional
 `UIControl.performPrimaryAction`; `Locale.Region`'s Hashable/Codable
 conformances are now exported by the library.
 
+## Offline patcher and patched fixture
+
+`scripts/build_fixture_ordinary.py` builds the fixture as an ordinary,
+unencrypted iOS 16 app with no test-only Encore linkage.
+`scripts/patch_app_ios15.py` runs `scripts/rewrite_app.py` against the 19G71
+provider declarations, preferring iOS 15.6 Swift overlays when they still
+export a moved symbol, routing `shims/mobile/forced.txt` wrappers through
+`EncoreApps16.dylib`, lowering the Mach-O and Info.plist minimum OS to 15.6,
+preserving entitlements with a `codesign` fallback when `ldid` is absent, and
+auditing mandatory imports and loads. `scripts/build_patched_fixture.py`
+embeds the dylib and packages the patched IPA.
+
+For the ordinary fixture the patcher reroutes 48 imports: 31 bind to
+`EncoreApps16.dylib` (including the 18 runtime binding checks, the SwiftUI font
+overload, Swift 6 runtime lookup wrappers and ObjC retain/release thunks), 17
+bind to `/usr/lib/swift/libswiftFoundation.dylib`, and the build reports 0
+mandatory missing imports and 0 absent strong loads. The optional weak
+`libswiftSpatial`/`libswiftXPC` loads remain unresolved on 15.6 by design.
+
+The first patched build exposed a watchdog hang (`0x8badf00d`): the NSArray
+bridge was routed to Encore on 15.6 and recursed because the original bridge
+lives in `libswiftFoundation`, not Foundation.framework. Preferring the iOS
+15.6 overlay for moved symbols fixed it; Swift runtime mangled-name wrappers
+stay forced to Encore. The rebuilt patched fixture (`Encore Patched Fixture`,
+bundle `dev.px86.encorecompatpatched`, version 1.1/2) reported PASS on an
+iPhone X with iOS 15.6 (19G71): PID 31462, launch 5, 18/18 bindings to
+`EncoreApps16.dylib`, all checks passing, and SwiftUI state reaching 10.
+This completes the offline patcher milestone without test-only linkage.
+
 ## Remaining work
 
-The full package still targets iOS 16. Its runtime, package checks, installer,
-launch integration and patcher have not been ported. The generators include
-iOS 16.0, but their checked-in tables still need regeneration and review.
-The reference library is built with `minos 15.6` and has no missing mandatory
-imports or strong loads. `EncoreLoaderProbe` and `EncoreCompatFixture` have
-PASSED on an iPhone X with iOS 15.6 (19G71). The next milestone is a minimal
-offline patcher built from `scripts/rewrite_app.py` and an unencrypted iOS 16
-fixture build; for a real App Store app, Todoist or Buffer are the lightest
-upstream-tested candidates, but they need the iOS 15 installer and patcher
-first.
+The full package still targets iOS 16. Its runtime, package checks, installer
+and launch integration have not been ported. The generators include iOS 16.0,
+but their checked-in tables still need regeneration and review. The reference
+library is built with `minos 15.6` and has no missing mandatory imports or
+strong loads. `EncoreLoaderProbe`, `EncoreCompatFixture` and the
+offline-patched fixture have PASSED on an iPhone X with iOS 15.6 (19G71). The
+next milestone is scoped installer and launch integration, tested only with
+the fixture bundle initially: installation, launch, update and rollback must
+succeed while an unrelated iOS 15 app remains untouched. After that, Todoist
+or Buffer are the lightest upstream-tested candidates for a real app trial.
