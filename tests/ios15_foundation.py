@@ -27,7 +27,7 @@ class FoundationRoutingTests(unittest.TestCase):
                  ['_moved', '_swiftonly'])
             stub(old / 'libobjc.A.dylib.tbd', '/usr/lib/libobjc.A.dylib', ['_objc_retain'])
             stub(new / 'Foundation.tbd', '/System/Library/Frameworks/Foundation.framework/Foundation',
-                 ['_old', '_moved', '_newonly', '_objc_retain'])
+                 ['_old', '_moved', '_newonly', '_objc_retain', '_objc_release_x1'])
             result = ios15_foundation.prepare_link_stubs(work, old, new)
             self.assertEqual(result['routed'], {'_swiftonly'})
             foundation = (result['frameworks'] / 'Foundation.framework/Foundation.tbd').read_text()
@@ -35,6 +35,7 @@ class FoundationRoutingTests(unittest.TestCase):
             self.assertIn("'_newonly'", foundation)
             self.assertNotIn("'_swiftonly'", foundation)
             self.assertNotIn("'_objc_retain'", foundation)
+            self.assertNotIn("'_objc_release_x1'", foundation)
             overlay = result['overlay'].read_text()
             self.assertIn("'_swiftonly'", overlay)
             self.assertNotIn("'_moved'", overlay)

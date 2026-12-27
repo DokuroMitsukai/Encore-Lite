@@ -45,9 +45,12 @@ def prepare_link_stubs(work, ios15_tbds, ios16_tbds):
     for path in ios15.glob('*.tbd'):
         if path.name not in ('Foundation.tbd', 'libswiftFoundation.dylib.tbd'):
             other |= read_symbols(path)
+    # libobjc is not in the generated declaration folder, yet iOS 16's
+    # Foundation export list also lists its runtime entry points.
+    runtime = {name for name in new_foundation if name.startswith('_objc_')}
     link = work / 'ios15-link'
     write_stub(link / 'Foundation.framework/Foundation.tbd', FOUNDATION,
-               old_foundation | (new_foundation - routed - other))
+               old_foundation | (new_foundation - routed - other - runtime))
     overlay = link / 'libswiftFoundation.dylib.tbd'
     write_stub(overlay, OVERLAY, routed)
     return {'frameworks': link, 'overlay': overlay, 'routed': routed}
