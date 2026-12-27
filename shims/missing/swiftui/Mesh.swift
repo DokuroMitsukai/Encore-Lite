@@ -26,7 +26,7 @@ public struct MeshGradient: ShapeStyle, Equatable, @unchecked Sendable {
     public var colorSpace: Gradient.ColorSpace
 #endif
     public init(width: Int, height: Int, locations: EncoreSwiftUIMissing::MeshGradient.Locations, colors: EncoreSwiftUIMissing::MeshGradient.Colors, background: Color = .clear, smoothsColors: Bool = true,
-                colorSpace: Gradient.ColorSpace) {
+                colorSpace: borrowing Gradient.ColorSpace) {
         self.width = width
         self.height = height
         self.locations = locations
