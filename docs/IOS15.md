@@ -134,8 +134,8 @@ The `lite` workflow builds `EncoreLoaderProbe.ipa` (and `.app.zip`) with
 `scripts/build_loader_probe.py` after linking the library. The app is built for
 iOS 15.6, embeds the current `EncoreApps16.dylib`, calls `dlopen(RTLD_NOW)` at
 launch, checks representative SwiftUI shim exports and two UIKit shim methods,
-and shows PASS/FAIL on screen. It also writes
-`Documents/EncoreLoaderProbe.plist` and `.json`.
+shows PASS/FAIL on screen, and presents the system share sheet automatically.
+It also writes `Documents/EncoreLoaderProbe.plist` and `.json`.
 
 Install it with TrollStore or AppSync Unified, or unzip the IPA and put
 `Payload/EncoreLoaderProbe.app` in `/Applications`, then run `uicache`. On
@@ -148,7 +148,9 @@ The full package still targets iOS 16. Its runtime, package checks, installer,
 launch integration and patcher have not been ported. The generators include
 iOS 16.0, but their checked-in tables still need regeneration and review.
 The reference library is built with `minos 15.6` and has no missing mandatory
-imports or strong loads. The next step is running `EncoreLoaderProbe` on an
-iPhone X with iOS 15.6. For a real App Store app, Todoist or Buffer are the
-lightest upstream-tested candidates, but they need the iOS 15 installer and
-patcher first.
+imports or strong loads. `EncoreLoaderProbe` PASSED on an iPhone X with iOS
+15.6 (19G71): `dlopen(RTLD_NOW)` loaded the dylib, all checked shim exports
+resolved, and the UIKit/symbol smoke checks passed. Next is exercising real
+app code paths; for a real App Store app, Todoist or Buffer are the lightest
+upstream-tested candidates, but they need the iOS 15 installer and patcher
+first.
