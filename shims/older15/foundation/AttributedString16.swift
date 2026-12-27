@@ -9,7 +9,7 @@ extension AttributedString {
 }
 
 extension AttributedStringKey {
-    public static var runBoundaries: AttributedString.EncoreFoundationSeam::AttributeRunBoundaries? { nil }
+    public static var runBoundaries: Foundation.AttributedString.AttributeRunBoundaries? { nil }
     public static var inheritedByAddedText: Bool { true }
     public static var invalidationConditions: Set<AttributedString.AttributeInvalidationCondition>? { nil }
 }
