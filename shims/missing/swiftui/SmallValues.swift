@@ -45,7 +45,11 @@ public struct TextSelection: Equatable, Hashable {
 @available(iOS 18.0, *)
 extension TextField {
     public init(text: Binding<String>, selection: Binding<TextSelection?>, prompt: Text?, axis: Axis?, @ViewBuilder label: () -> Label) {
+#if ENCORE_IOS15
+        self.init(text: text, prompt: prompt, label: label)
+#else
         if let axis { self.init(text: text, prompt: prompt, axis: axis, label: label) } else { self.init(text: text, prompt: prompt, label: label) }
+#endif
     }
 }
 @available(iOS 18.0, *)
