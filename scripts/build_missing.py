@@ -134,6 +134,7 @@ def compile_objects(work, modern=False):
     checks_off = ['-Xfrontend', '-disable-availability-checking']
 
     # ---- runtime ------------------------------------------------------------------------------------------------
+    c('../older15/runtime/ObjCRetainThunks.s', clang + desk, False, name='objc-retain-thunks.o')
     for source, mod, abi in (('CodableInt128', 'EncoreCodable128', 'Swift'), ('ExecutorDefaults', 'EncoreExecutors', 'Swift'),
                              ('StdlibInternals', 'EncoreStdlibInternals', None), ('CurrencyNotation', 'EncoreCurrency', None)):
         sw(mod, ['runtime/%s.swift' % source], source + '.o', abi, extra=noauto + checks_off)
