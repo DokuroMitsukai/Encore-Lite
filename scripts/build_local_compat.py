@@ -98,7 +98,9 @@ def compile_foundation(work, sdk, flags, desktop, run):
     # shims/subviews/Text.swift has its own String(_characters:), which goes through what iOS 16 has.
     run(['ld', '-r', '-arch', 'arm64', '-unexported_symbol', '_$sSS10FoundationE11_charactersSSAA16AttributedStringV13CharacterViewV_tcfC',
          port, '-o', 'foundation-unique.o'])
-    return [work / 'foundation-unique.o', work / 'foundation-names.o', work / 'tipkit.o']
+    descriptors = work / 'foundation-key-descriptors.o'
+    run(['clang', *desktop, '-c', SHIMS / 'older15/foundation/AttributedStringKeyDescriptors.s', '-o', descriptors])
+    return [work / 'foundation-unique.o', work / 'foundation-names.o', work / 'tipkit.o', descriptors]
 
 
 def compile_swiftdata(work, common, catalyst, run):
