@@ -27,19 +27,62 @@ def main():
                 '-enable-library-evolution', '-module-name', 'Encore13', *sources, test, '-o', exe)
             run(exe)
 
+        # Import the probe's own module rather than the host's UTType.
+        obj = Path(tmp) / 'Types.o'
+        run('xcrun', 'swiftc', '-swift-version', '5', '-module-name', 'EncoreTypes13',
+            '-emit-module', '-emit-module-path', Path(tmp) / 'EncoreTypes13.swiftmodule',
+            '-parse-as-library', '-emit-object', shims / 'types/UTType.swift', '-o', obj)
+        run('xcrun', 'swiftc', '-parse-as-library', '-I', tmp, tests / 'TypesProbe.swift', obj, '-o', exe)
+        run(exe)
+
+        obj = Path(tmp) / 'Context.o'
+        run('xcrun', 'swiftc', '-swift-version', '5', '-module-name', 'EncoreData13',
+            '-emit-module', '-emit-module-path', Path(tmp) / 'EncoreData13.swiftmodule',
+            '-parse-as-library', '-emit-object', shims / 'coredata/Context.swift', '-o', obj)
+        run('xcrun', 'swiftc', '-parse-as-library', '-I', tmp, tests / 'ContextProbe.swift', obj, '-o', exe)
+        run(exe)
+
+        run('xcrun', 'clang', '-fobjc-arc', '-fblocks', '-framework', 'Foundation',
+            shims / 'frameworks/ATTrackingManager.m', tests / 'AttTrackingProbe.m', '-o', exe)
+        run(exe)
+
+        run('xcrun', 'clang', '-Wall', '-Wextra', '-Werror', '-framework', 'Foundation',
+            shims / 'runtime/RuntimeCompat.c', tests / 'RuntimeCompatProbe.c', '-o', exe)
+        run(exe)
+
         sdk = subprocess.check_output(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'], text=True).strip()
         obj = Path(tmp) / 'client.o'
         run('xcrun', 'swiftc', '-sdk', sdk, '-target', 'arm64-apple-ios15.0', '-swift-version', '5',
             '-parse-as-library', '-emit-object', tests / 'OverlayClient.swift', '-o', obj)
         names = set(subprocess.check_output(['xcrun', 'nm', '-ju', obj], text=True).split())
         host = audit.normalize_exports(ios13_diff.load_folder(audit.TBDS))
-        needed = {name for name in names if name.startswith('_$s') and ('SwiftUI' in name or 'Foundation' in name)}
-        needed -= host['SwiftUI'] | host['Foundation'] | host['libswiftFoundation']
-        if not any('SwiftUI' in n for n in needed) or not any('Foundation' in n for n in needed):
-            raise SystemExit('Expected client references to both overlays')
-        missing = needed - audit.read_exports(audit.OUT / audit.MAIN_NAME)
+        modules = ('SwiftUI', 'Foundation', 'StoreKit', 'CoreData', 'UniformTypeIdentifiers', '_MapKit_SwiftUI')
+        needed = {name for name in names if name.startswith('_$s') and any(m in name for m in modules)}
+        for provider in (*modules, 'libswiftFoundation', 'libswiftCoreData', 'libswiftUniformTypeIdentifiers'):
+            needed.difference_update(host.get(provider, ()))
+        for module in modules:
+            if not any(module in name for name in needed):
+                raise SystemExit('Expected client imports from ' + module)
+        exports = audit.read_exports(audit.OUT / audit.MAIN_NAME)
+        missing = needed - exports
         if missing:
             raise SystemExit('Unmatched client imports: ' + ', '.join(sorted(missing)))
+        required = {
+            '_swift_getTypeByMangledNameInContextInMetadataState',
+            '_swift_coroFrameAlloc',
+            '_swift_willThrowTypedImpl',
+            '_swift_stdlib_isStackAllocationSafe',
+            '_OBJC_CLASS_$_ATTrackingManager',
+            '_$s7SwiftUI14EnvironmentKeyPAAE12_valuesEqualySb5ValueQz_AFtFZ',
+            '_$s7SwiftUI14EnvironmentKeyPAASQ5ValueRpzrlE12_valuesEqualySbAE_AEtFZ',
+            '_$s7SwiftUI15DynamicPropertyPAAE18_propertyBehaviorss6UInt32VvgZ',
+            '_$s7SwiftUI4ViewPAAE10searchable4text9placement6prompt11suggestionsQrAA7BindingVySSG_AA20SearchFieldPlacementVAA18LocalizedStringKeyVqd__yXEtAaBRd__lF',
+            '_$s7SwiftUI4ViewPAAE10searchable4text9placement6prompt11suggestionsQrAA7BindingVySSG_AA20SearchFieldPlacementVAA4TextVSgqd__yXEtAaBRd__lF',
+            '_$s7SwiftUI4ViewPAAE10searchable4text9placement6prompt11suggestionsQrAA7BindingVySSG_AA20SearchFieldPlacementVqd_0_qd__yXEtAaBRd__SyRd_0_r0_lF',
+        }
+        missing = required - exports
+        if missing:
+            raise SystemExit('Missing runtime compatibility exports: ' + ', '.join(sorted(missing)))
         print(f'{len(needed)} overlay client imports matched')
 
 

@@ -28,20 +28,21 @@ python3 -m unittest discover -s tests -p 'test_ios13*.py'
 python3 tweak/tests/system15.py
 ```
 
-The library build stages Xcode’s arm64 concurrency back-deployment library alongside `build/ios13/17A860/compat/EncoreApps16.dylib`. Override the input with `ENCORE_IOS13_CONCURRENCY` when the toolchain uses another location. Keep both files together. The library uses classic fixups, Swift library evolution, the iOS 15 uniqueness wrappers, Objective-C retain/release thunks, lock metadata, and Foundation backports for URL operations, configuration-aware coding asynchronous notifications, date formatting, attributed text, currency, sorting and localization.
+The library build stages Xcode’s arm64 concurrency back-deployment library alongside `build/ios13/17A860/compat/EncoreApps16.dylib`. Override the input with `ENCORE_IOS13_CONCURRENCY` when the toolchain uses another location. Keep both files together. The library uses classic fixups, Swift library evolution, the iOS 15 uniqueness wrappers, Objective-C retain/release thunks, lock metadata, and backports for URL operations, configuration-aware coding, asynchronous notifications, date formatting, attributed text, currency, sorting, localization, type identifiers, StoreKit 2, MapKit, CloudKit change values, Core Data throwing `performAndWait`, and UIKit configuration value types.
 
 The control app uses legacy table cells, a document-type picker and named WebKit message handler removal. The experimental host is available only when compiled with `ENCORE_EXPERIMENTAL_IOS13=1` and only for iOS 13.1.x. Its capabilities are zero. The control app is a separate diagnostic build. It cannot patch or install apps. The default host selection still excludes iOS 13.
 
 The audit checks minimum OS, classic fixups, strong dependencies and required imports. It also checks weak concurrency imports because the async code uses them. Four weak Swift 6 protocol requirement descriptors are optional on this older runtime. Strong references to those descriptors still fail if absent. To measure the remaining work against a full iOS 15 build, add `--reference build/ios15/19G71/compat/EncoreApps16.dylib` to the audit. The resulting `compat/reference-remaining.tsv` lists required provider/symbol pairs that lack a matching host or backport export. Matching names alone do not verify redirection or ABI behavior.
 
-## SwiftUI and Foundation checks
+## Overlay checks
 
 The build compiles the overlays under separate Swift ABI module names. The Date and SwiftUI manifests list client names that can differ by an extension marker. The build fails if it cannot find the corresponding definition. The rounding rule conformance compiles separately without importing the SDK's newer Foundation conformance.
 
-After building, run the native Foundation and concurrency checks and compile an independent Swift client on macOS. The client uses Apple's iOS 15 declarations. The test compares its SwiftUI and Foundation imports against 17A860 exports and the new library. It does not execute that iOS client. To regenerate the provider report, supply the iOS 15 reference binary described below.
+After building, run the native Foundation, type identifier, Core Data and concurrency checks and compile an independent Swift client on macOS. The client uses Apple's iOS 15 declarations. The test compares its SwiftUI, Foundation, StoreKit, MapKit, Core Data and type identifier imports against 17A860 exports and the new library. It does not execute that iOS client. To regenerate the provider report, supply the iOS 15 reference binary described below. The scanner parser comparison uses `xcrun nm` on the fixture IPAs.
 
 ```sh
 python3 tests/ios13_overlays.py
+python3 tests/ios13_scanner_fixtures.py
 p=build/ios13/17A860
 ref=build/ios15/19G71/compat/EncoreApps16.dylib
 xcrun nm -arch arm64 -m "$ref" > "$p/encore.imports"
@@ -49,7 +50,15 @@ python3 scripts/ios13_foundation.py --out "$p/compat/foundation.tsv"
 python3 scripts/check_lite_ios13.py --reference "$ref" --app "$p/app/EncoreLite.app/EncoreLite"
 ```
 
-For this reference, 355 of 1,011 provider and symbol pairs still lack matching exports. These include 192 SwiftUI pairs. Of 811 Foundation and libswiftFoundation imports, the original providers cover 490 and the shim matches 319. The remaining two are grammatical inflection and the Objective-C lazy class naming hook. Keep the newer generic-class hook out of the 13.1 build until its runtime dependencies are available.
+For this reference, 227 of 1,011 provider and symbol pairs still lack matching exports. These include 167 SwiftUI, 25 StoreKit, 11 WidgetKit and 4 AuthenticationServices pairs. Of 811 Foundation and libswiftFoundation imports, the original providers cover 490 and the shim matches 319. The remaining two are grammatical inflection and the Objective-C lazy class naming hook. Keep the newer generic-class hook out of the 13.1 build until its runtime dependencies are available.
+
+The Last.fm 1.9.5 runtime additions are covered by native runtime and AppTrackingTransparency probes, and the library export checks live in `ios13_overlays.py`. The type identifier bridge uses [UTType](https://developer.apple.com/documentation/uniformtypeidentifiers/uttype) names and legacy CoreServices functions. It resolves MIME types and filename extensions, preserves explicitly supplied parent types in memory and accepts both keyed and string identifier encodings. Custom parent declarations are not persisted in the string encoding.
+
+The MapKit overlay uses [MKMapView](https://developer.apple.com/documentation/mapkit/mkmapview) for region and map rectangle bindings. Location display and tracking require existing app authorization. The overlay does not prompt for permission.
+
+The StoreKit overlay maps product lookup to `SKProductsRequest` and transaction observation to `SKPaymentTransactionObserver`. StoreKit 1 cannot produce StoreKit 2 signed transaction data, so every observed transaction is reported as unverified and no entitlement, history or current-entitlement helper is synthesized. `Product.purchase` requires an explicit app-provided handler in `EncoreLegacyStoreKit.purchaseHandler`; without one it fails before charging. `AppStore.sync()` restores completed transactions without finishing them, and `AppStore.showManageSubscriptions(in:)` opens the App Store subscriptions page.
+
+The UIKit configuration objects are standalone value types and a `UIListContentView` built from labels and an image view. They do not make iOS 13 table cells consume configurations automatically. `CAFrameRateRangeDefault` is exported with the iOS 15 three-float zero layout. The CloudKit shim provides the newer change value types, and Core Data adds only the throwing `performAndWait` overload.
 
 Important limitations on 13.1 include the following.
 
@@ -57,7 +66,31 @@ Important limitations on 13.1 include the following.
 - The focus bridge supports projected bindings and scoped values. It requires a unique visible UITextField or UITextView with matching bounds. The full FocusState property wrapper remains unavailable. On the phone, test switching between fields, dismissal and cell reuse.
 - The accessibility backports target generic views and chained accessibility modifiers. A concrete Text overload returning Text has a different ABI and remains unsupported.
 - Attributed date formatting currently returns the rendered text without field annotations. Narrow and condensed time units use the closest legacy formatter styles.
+- ScrollViewReader can scroll to targets marked with `encoreScrollTarget(id:)`, or fall back to a unique visible UIKit view with a matching String `accessibilityIdentifier` inside the reader. Opaque SwiftUI identities cannot be resolved.
+- File importing and moving use `UIDocumentPickerViewController`; security-scoped URLs are left for the caller to start and stop.
+- WindowGroup is a content holder with explicit hosting-controller and window creation. It does not implement the SwiftUI Scene lifecycle.
+- StoreKit purchases never become verified entitlements automatically. Subscription status, renewal state, transaction history and JSON transaction representations remain unavailable.
 - Newer SwiftUI protocol requirements introduce weak references. Static checks cannot verify witness table behavior on the iOS 13 runtime. Scene, widget, toolbar, table and shape-style code still depend on unavailable framework facilities.
+
+## Offline IPA scanner
+
+`scripts/scan_ios13.py` reads an IPA in place without extracting or executing it. It inspects the app, frameworks, extensions and dylibs with `scripts/ios13_image.py` and compares their min OS, encryption, fixups, loads and imports against the 17A860 declarations and the built Encore and concurrency export lists.
+
+```sh
+python3 scripts/scan_ios13.py FILE.ipa [--json]
+```
+
+It exits `0` for a clean report, `1` when blockers were found, and `2` for input or baseline errors. Classic fixups and chained pointer format 2 pass; format 6 requires conversion and fails. Encrypted images, min OS above 13.1.2, missing strong loads or symbols, malformed images and unverified embedded loads block. Weak gaps are reported separately. Matches against Encore or the concurrency library are coverage candidates only and do not prove redirection or runtime behavior. The scanner does not decode Swift metadata beyond undefined symbol names, and the Mach-O reader rejects classic threaded bind opcodes.
+
+## Last.fm 1.9.5 runtime support
+
+The decrypted Last.fm 1.9.5 app (`fm.last.batch-scrobbler`) is an end-to-end coverage target. Its main executable declares minimum iOS 14.5 and uses chained fixups pointer format 2; its 29 embedded frameworks declare iOS 13.1 or 11.0 with classic fixups, and it bundles `libswift_Concurrency.dylib`. On a rewritten copy, all embedded frameworks are left byte-for-byte untouched. With the shims below, the main executable has its four missing strong imports redirected to `EncoreApps16`, the absent `AppTrackingTransparency` framework load is weakened, and pointer format 2 is preserved. The input IPA itself is not modified.
+
+- **AppTrackingTransparency:** `ATTrackingManager.trackingAuthorizationStatus` reports `Denied`, and `requestTrackingAuthorizationWithCompletionHandler:` invokes its completion asynchronously on the main queue with `Denied` (nil callbacks are ignored). No permission prompt is shown on iOS 13.
+- **Swift runtime:** `swift_getTypeByMangledNameInContextInMetadataState` falls back to iOS 13.1's `swift_getTypeByMangledNameInContext`, ignoring the newer metadata-state argument. `swift_coroFrameAlloc` allocates with `malloc`, `swift_stdlib_isStackAllocationSafe` returns false so callers fall back to the heap, and `swift_willThrowTypedImpl` is a no-op debugger hook. The metadata-state fallback does not implement newer Swift 6 mangling translations (symbolic Objective-C protocol references or missing-type substitution).
+- **SwiftUI weak fallbacks:** `EnvironmentKey._valuesEqual` (default false; equality when `Value: Equatable`), `DynamicProperty._propertyBehaviors` (returns 0) and three `searchable` overloads with suggestions (ignoring the suggestions closure) provide non-crashing iOS 13 behavior for code that guards them with availability checks. The protocol requirement thunks (`Tq`) and `View._viewListCount` cannot be supplied and remain weak imports, so true iOS 14/15 behavior is unavailable.
+
+The experimental iOS 13 host still has zero capabilities and is not packaged for distribution; these changes add compatibility-library support, not production installation or patching activation. To verify the rewrite without changing an IPA, run the Mac `encore-patch` host built with `-DENCORE_EXPERIMENTAL_IOS13=1` and `ENCORE_SYSTEM=13.1` against an extracted copy, with a `_cache_images.txt` list in the 17A860 `.tbd` folder so absent frameworks such as AppTrackingTransparency are recognized.
 
 ## Loader decision
 

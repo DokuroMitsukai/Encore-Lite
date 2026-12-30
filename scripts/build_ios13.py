@@ -2,7 +2,7 @@
 """EXPERIMENTAL iOS 13.1 (17A860) EncoreApps16 initial-subset build.
 
 This is an isolated, opt-in build for the initial iOS 13.1 shim subset under
-shims/older13/{runtime,foundation,uikit,swiftui}. It does not claim full iOS 13
+shims/older13. It does not claim full iOS 13
 coverage and does not use the iOS 15 or iOS 16 prerequisite inputs.
 """
 import argparse
@@ -19,7 +19,21 @@ COMPANION_NAME = 'libswift_Concurrency.dylib'
 TARGET = 'arm64-apple-ios13.1'
 INSTALL_NAME = '@rpath/EncoreApps16.dylib'
 RPATHS = ('@loader_path', '/usr/lib/swift')
-AREAS = ('runtime', 'foundation', 'uikit', 'swiftui')
+# Source directories, local module, client ABI module, optional alias manifest.
+# Types must precede SwiftUI because the document picker imports EncoreTypes13.
+MODULES = (
+    (('runtime', 'foundation'), 'Encore13', 'Foundation', 'foundation/date-symbols.txt'),
+    (('types',), 'EncoreTypes13', 'UniformTypeIdentifiers', None),
+    (('swiftui',), 'EncoreUI13', 'SwiftUI', 'swiftui/extension-symbols.txt'),
+    (('storekit',), 'EncoreStore13', 'StoreKit', None),
+    (('mapkit',), 'EncoreMap13', '_MapKit_SwiftUI', None),
+    (('cloudkit',), 'EncoreCloud13', 'CloudKit', None),
+    (('coredata',), 'EncoreData13', 'CoreData', None),
+    # No Foundation import here, otherwise the SDK supplies its own conformance.
+    (('rounding',), 'EncoreRounding', 'Foundation', None),
+)
+C_AREAS = ('uikit', 'frameworks')
+AREAS = tuple(area for areas, *_ in MODULES for area in areas) + C_AREAS
 SOURCE_SUFFIXES = ('.c', '.m', '.swift')
 
 
@@ -114,27 +128,25 @@ def add_aliases(work, sdk, objects, obj, wanted, abi):
 
 def compile_sources(work, sdk, sources):
     objects = []
-    for module, abi, manifest in (
-            ('Encore13', 'Foundation', 'foundation/date-symbols.txt'),
-            ('EncoreUI13', 'SwiftUI', 'swiftui/extension-symbols.txt')):
+    for areas, module, abi, manifest in MODULES:
         swift_sources = [path for path in sources if path.suffix == '.swift'
-                         and (path.parent.name == 'swiftui') == (abi == 'SwiftUI')]
+                         and path.parent.name in areas]
         if not swift_sources:
             continue
         obj = work / (module + '.o')
-        run(swift_compile_command(sdk, obj, swift_sources, module, abi), cwd=work)
+        command = swift_compile_command(sdk, obj, swift_sources, module, abi)
+        if module == 'EncoreTypes13':
+            command += ['-emit-module', '-emit-module-path', work / (module + '.swiftmodule')]
+        elif module == 'EncoreUI13':
+            command += ['-I', work]
+        run(command, cwd=work)
         objects.append(obj)
-        add_aliases(work, sdk, objects, obj, (SHIMS / manifest).read_text().splitlines(), abi)
+        if manifest:
+            add_aliases(work, sdk, objects, obj, (SHIMS / manifest).read_text().splitlines(), abi)
     for index, source in enumerate(path for path in sources if path.suffix != '.swift'):
         obj = work / ('%03d-%s-%s.o' % (index, source.parent.name, source.stem))
         run(clang_compile_command(sdk, source, obj), cwd=work)
         objects.append(obj)
-    # Importing Foundation here would resolve the newer SDK's Codable
-    # conformance before the backport can provide its own witness tables.
-    rounding = work / 'EncoreRounding.o'
-    run(swift_compile_command(sdk, rounding, [SHIMS / 'rounding/Rounding.swift'],
-                              'EncoreRounding', 'Foundation'), cwd=work)
-    objects.append(rounding)
     # These existing backports compile against the 13.1 SDK surface. Keep each
     # Swift extension in the module whose ABI its clients expect.
     older = ROOT / 'shims/older15'

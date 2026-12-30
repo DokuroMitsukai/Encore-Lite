@@ -74,15 +74,34 @@ class BuildTests(unittest.TestCase):
     def test_source_discovery_covers_older13_areas(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp) / 'older13'
-            for area in ('runtime', 'foundation', 'uikit', 'swiftui', 'other'):
+            for area in ('runtime', 'foundation', 'uikit', 'frameworks', 'swiftui', 'other'):
                 (base / area).mkdir(parents=True)
             for name in ('runtime/B.m', 'runtime/A.c', 'foundation/C.swift',
-                         'swiftui/View.swift', 'uikit/D.h', 'other/E.c', 'runtime/sub/F.c'):
+                         'swiftui/View.swift', 'uikit/D.h', 'frameworks/F.m',
+                         'other/E.c', 'runtime/sub/F.c'):
                 path = base / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('')
             names = [path.name for path in build_ios13.find_sources(base)]
-            self.assertEqual(names, ['A.c', 'B.m', 'C.swift', 'View.swift'])
+            self.assertEqual(names, ['A.c', 'B.m', 'C.swift', 'View.swift', 'F.m'])
+
+    def test_backports_use_separate_abi_modules(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            sources = [work / area / 'Input.swift' for area in build_ios13.AREAS
+                       if area not in build_ios13.C_AREAS]
+            with mock.patch.object(build_ios13, 'run') as run, mock.patch.object(build_ios13, 'add_aliases'):
+                build_ios13.compile_sources(work, 'SDK', sources)
+            commands = [call.args[0] for call in run.call_args_list if '-module-name' in call.args[0]]
+            modules = {cmd[cmd.index('-module-name') + 1]: cmd for cmd in commands}
+            for areas, module, abi, _ in build_ios13.MODULES:
+                command = modules[module]
+                self.assertEqual(command[command.index('-module-abi-name') + 2], abi)
+                expected = {str(src) for src in sources if src.parent.name in areas}
+                self.assertEqual({str(arg) for arg in command if str(arg).endswith('.swift')}, expected)
+            self.assertLess(list(modules).index('EncoreTypes13'), list(modules).index('EncoreUI13'))
+            self.assertIn('-emit-module-path', modules['EncoreTypes13'])
+            self.assertIn('-I', modules['EncoreUI13'])
 
     def test_aliases_only_strip_the_selected_extension_module(self):
         from modern.foundation import build_foundation_seam as seam
