@@ -4,7 +4,6 @@ import UIKit
 
 // MARK: - Dismissal
 
-@MainActor @preconcurrency
 public struct DismissAction {
     private let action: () -> Void
 
@@ -12,6 +11,7 @@ public struct DismissAction {
         self.action = action
     }
 
+    @MainActor @preconcurrency
     public func callAsFunction() {
         action()
     }
@@ -32,7 +32,6 @@ extension EnvironmentValues {
 
 // MARK: - Opening URLs
 
-@MainActor @preconcurrency
 public struct OpenURLAction {
     public struct Result: Sendable {
         fileprivate enum Kind: Sendable {
@@ -54,7 +53,7 @@ public struct OpenURLAction {
 
     private let handler: ((URL) -> Result)?
 
-    nonisolated private init(system: Void) {
+    nonisolated fileprivate init(system: Void) {
         handler = nil
     }
 
@@ -62,14 +61,17 @@ public struct OpenURLAction {
         self.handler = handler
     }
 
+    @MainActor @preconcurrency
     public func callAsFunction(_ url: URL) {
         perform(url, completion: nil)
     }
 
+    @MainActor @preconcurrency
     public func callAsFunction(_ url: URL, completion: @escaping (Bool) -> Void) {
         perform(url, completion: completion)
     }
 
+    @MainActor
     private func perform(_ url: URL, completion: ((Bool) -> Void)?) {
         guard let handler else {
             open(url, completion: completion)
@@ -89,7 +91,7 @@ public struct OpenURLAction {
 
     private func open(_ url: URL, completion: ((Bool) -> Void)?) {
         DispatchQueue.main.async {
-            UIApplication.shared.open(url, options: [:], completionHandler: completion)
+            UIApplication.shared.open(url, options: [:]) { success in completion?(success) }
         }
     }
 }
@@ -231,7 +233,9 @@ public struct ButtonRole: Equatable, Sendable {
 // MARK: - Safe areas
 
 @frozen
-public struct SafeAreaRegions: OptionSet, Sendable {
+// Preserve the SDK’s single-word layout. Synthesizing OptionSet here crashes
+// Swift IRGen when the overlay shares SwiftUI’s ABI module name.
+public struct SafeAreaRegions: Sendable {
     public let rawValue: UInt
 
     @inlinable
@@ -241,7 +245,7 @@ public struct SafeAreaRegions: OptionSet, Sendable {
 
     public static let container = SafeAreaRegions(rawValue: 1 << 0)
     public static let keyboard = SafeAreaRegions(rawValue: 1 << 1)
-    public static let all: SafeAreaRegions = [.container, .keyboard]
+    public static let all = SafeAreaRegions(rawValue: UInt.max)
 }
 
 extension View {
@@ -249,7 +253,7 @@ extension View {
         _ regions: EncoreUI13::SafeAreaRegions = .all,
         edges: Edge.Set = .all
     ) -> some View {
-        edgesIgnoringSafeArea(regions.contains(.container) ? edges : [])
+        edgesIgnoringSafeArea(regions.rawValue & SafeAreaRegions.container.rawValue != 0 ? edges : [])
     }
 }
 

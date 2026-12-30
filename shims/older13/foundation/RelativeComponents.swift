@@ -234,8 +234,8 @@ extension Date {
                 switch value {
                 case .wide: return .full
                 case .abbreviated: return .abbreviated
-                case .condensedAbbreviated: return .condensedAbbreviated
-                case .narrow: return .narrow
+                case .condensedAbbreviated: return .short
+                case .narrow: return .abbreviated
                 case .spellOut: return .spellOut
                 }
             }
@@ -264,8 +264,9 @@ extension Date {
 
         public func format(_ v: Range<Date>) -> String {
             let formatter = DateComponentsFormatter()
-            formatter.calendar = calendar
-            formatter.locale = locale
+            var localized = calendar
+            localized.locale = locale
+            formatter.calendar = localized
             if let fields = fields {
                 var units: NSCalendar.Unit = []
                 for field in fields {

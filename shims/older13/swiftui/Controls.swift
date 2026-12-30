@@ -99,7 +99,6 @@ public struct SearchFieldPlacement: Sendable {
     }
 }
 
-@MainActor @preconcurrency
 public struct DismissSearchAction {
     private let action: () -> Void
 
@@ -107,6 +106,7 @@ public struct DismissSearchAction {
         self.action = action
     }
 
+    @MainActor @preconcurrency
     public func callAsFunction() {
         action()
     }
@@ -210,7 +210,7 @@ private struct EncoreSearchableContent<Content: View>: View {
 }
 
 extension View {
-    nonisolated public func searchable(
+    public func searchable(
         text: Binding<String>,
         placement: EncoreUI13::SearchFieldPlacement = .automatic,
         prompt: Text? = nil
@@ -218,7 +218,7 @@ extension View {
         EncoreSearchableContent(content: self, text: text, placement: placement, prompt: prompt)
     }
 
-    nonisolated public func searchable(
+    public func searchable(
         text: Binding<String>,
         placement: EncoreUI13::SearchFieldPlacement = .automatic,
         prompt: LocalizedStringKey
@@ -227,7 +227,7 @@ extension View {
     }
 
     @_disfavoredOverload
-    nonisolated public func searchable<S: StringProtocol>(
+    public func searchable<S: StringProtocol>(
         text: Binding<String>,
         placement: EncoreUI13::SearchFieldPlacement = .automatic,
         prompt: S

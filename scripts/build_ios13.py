@@ -2,7 +2,7 @@
 """EXPERIMENTAL iOS 13.1 (17A860) EncoreApps16 initial-subset build.
 
 This is an isolated, opt-in build for the initial iOS 13.1 shim subset under
-shims/older13/{runtime,foundation,uikit}. It does not claim full iOS 13
+shims/older13/{runtime,foundation,uikit,swiftui}. It does not claim full iOS 13
 coverage and does not use the iOS 15 or iOS 16 prerequisite inputs.
 """
 import argparse
@@ -19,7 +19,7 @@ COMPANION_NAME = 'libswift_Concurrency.dylib'
 TARGET = 'arm64-apple-ios13.1'
 INSTALL_NAME = '@rpath/EncoreApps16.dylib'
 RPATHS = ('@loader_path', '/usr/lib/swift')
-AREAS = ('runtime', 'foundation', 'uikit')
+AREAS = ('runtime', 'foundation', 'uikit', 'swiftui')
 SOURCE_SUFFIXES = ('.c', '.m', '.swift')
 
 
@@ -30,7 +30,7 @@ def run(args, **kwargs):
 
 
 def find_sources(base=None):
-    """Return all .c, .m and .swift sources in older13's three initial areas."""
+    """Return all .c, .m and .swift sources in older13's source areas."""
     base = Path(SHIMS if base is None else base)
     sources = []
     for area in AREAS:
@@ -86,6 +86,10 @@ def link_command(sdk, output, objects, companion):
         '-emit-library',
         '-no-stdlib-rpath',
         '-Xlinker', '-no_fixup_chains',
+        # FocusState is only a namespace for Binding. Never route an app's
+        # actual frozen property wrapper to this empty parent type.
+        '-Xlinker', '-unexported_symbol', '-Xlinker', '_$s7SwiftUI10FocusStateVMa',
+        '-Xlinker', '-unexported_symbol', '-Xlinker', '_$s7SwiftUI10FocusStateVMn',
         '-Xlinker', '-install_name', '-Xlinker', INSTALL_NAME,
         '-Xlinker', '-rpath', '-Xlinker', RPATHS[0],
         '-Xlinker', '-rpath', '-Xlinker', RPATHS[1],
@@ -95,17 +99,42 @@ def link_command(sdk, output, objects, companion):
     ]
 
 
+def add_aliases(work, sdk, objects, obj, wanted, abi):
+    """Match client names only after removing the external module extension marker."""
+    from modern.foundation.build_foundation_seam import make_aliases
+    assembly, _, missing = make_aliases(obj, wanted, extension_module=abi)
+    if missing:
+        raise SystemExit('Missing %s backports: %s' % (abi, ', '.join(missing)))
+    if assembly:
+        aliases = work / (obj.stem + 'Aliases.s')
+        aliases.write_text(assembly)
+        run(clang_compile_command(sdk, aliases, aliases.with_suffix('.o')), cwd=work)
+        objects.append(aliases.with_suffix('.o'))
+
+
 def compile_sources(work, sdk, sources):
-    swift_sources = [path for path in sources if path.suffix == '.swift']
     objects = []
-    if swift_sources:
-        obj = work / 'Encore13.o'
-        run(swift_compile_command(sdk, obj, swift_sources), cwd=work)
+    for module, abi, manifest in (
+            ('Encore13', 'Foundation', 'foundation/date-symbols.txt'),
+            ('EncoreUI13', 'SwiftUI', 'swiftui/extension-symbols.txt')):
+        swift_sources = [path for path in sources if path.suffix == '.swift'
+                         and (path.parent.name == 'swiftui') == (abi == 'SwiftUI')]
+        if not swift_sources:
+            continue
+        obj = work / (module + '.o')
+        run(swift_compile_command(sdk, obj, swift_sources, module, abi), cwd=work)
         objects.append(obj)
+        add_aliases(work, sdk, objects, obj, (SHIMS / manifest).read_text().splitlines(), abi)
     for index, source in enumerate(path for path in sources if path.suffix != '.swift'):
         obj = work / ('%03d-%s-%s.o' % (index, source.parent.name, source.stem))
         run(clang_compile_command(sdk, source, obj), cwd=work)
         objects.append(obj)
+    # Importing Foundation here would resolve the newer SDK's Codable
+    # conformance before the backport can provide its own witness tables.
+    rounding = work / 'EncoreRounding.o'
+    run(swift_compile_command(sdk, rounding, [SHIMS / 'rounding/Rounding.swift'],
+                              'EncoreRounding', 'Foundation'), cwd=work)
+    objects.append(rounding)
     # These existing backports compile against the 13.1 SDK surface. Keep each
     # Swift extension in the module whose ABI its clients expect.
     older = ROOT / 'shims/older15'
@@ -116,18 +145,9 @@ def compile_sources(work, sdk, sources):
         run(swift_compile_command(sdk, obj, [older / source], module, abi), cwd=work)
         objects.append(obj)
         if module == 'EncoreFoundationSeam':
-            # Swift adds an extension marker to URL members built outside Foundation.
-            from modern.foundation.build_foundation_seam import make_aliases
             wanted = [name for name in (ROOT / 'shims/mobile/foundation.txt').read_text().splitlines()
                       if name.startswith('_$s10Foundation3URLV')]
-            assembly, _, missing = make_aliases(obj, wanted)
-            if missing:
-                raise SystemExit('Missing URL backports: ' + ', '.join(missing))
-            if assembly:
-                aliases = work / 'URLAliases.s'
-                aliases.write_text(assembly)
-                run(clang_compile_command(sdk, aliases, aliases.with_suffix('.o')), cwd=work)
-                objects.append(aliases.with_suffix('.o'))
+            add_aliases(work, sdk, objects, obj, wanted, abi)
     retain = work / 'ObjCRetainThunks.o'
     run(clang_compile_command(sdk, older / 'runtime/ObjCRetainThunks.s', retain), cwd=work)
     objects.append(retain)

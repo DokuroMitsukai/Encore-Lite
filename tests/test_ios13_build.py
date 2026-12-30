@@ -71,18 +71,32 @@ def stub(path, install_name, symbols):
 
 
 class BuildTests(unittest.TestCase):
-    def test_source_discovery_covers_only_three_older13_areas(self):
+    def test_source_discovery_covers_older13_areas(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp) / 'older13'
-            for area in ('runtime', 'foundation', 'uikit', 'other'):
+            for area in ('runtime', 'foundation', 'uikit', 'swiftui', 'other'):
                 (base / area).mkdir(parents=True)
             for name in ('runtime/B.m', 'runtime/A.c', 'foundation/C.swift',
-                         'uikit/D.h', 'other/E.c', 'runtime/sub/F.c'):
+                         'swiftui/View.swift', 'uikit/D.h', 'other/E.c', 'runtime/sub/F.c'):
                 path = base / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('')
             names = [path.name for path in build_ios13.find_sources(base)]
-            self.assertEqual(names, ['A.c', 'B.m', 'C.swift'])
+            self.assertEqual(names, ['A.c', 'B.m', 'C.swift', 'View.swift'])
+
+    def test_aliases_only_strip_the_selected_extension_module(self):
+        from modern.foundation import build_foundation_seam as seam
+        names = {'_app': 'SwiftUI.Font.title2',
+                 '_ours': '(extension in SwiftUI):SwiftUI.Font.title2',
+                 '_other': '(extension in Foundation):SwiftUI.Font.title2'}
+        with mock.patch.object(seam, 'nm_defined', return_value=['_ours', '_other']), \
+                mock.patch.object(seam, 'demangle', return_value=names):
+            swiftui, _, missing = seam.make_aliases('shim.o', ['_app'], extension_module='SwiftUI')
+            self.assertEqual(missing, [])
+            self.assertIn('.set _app, _ours', swiftui)
+            foundation, _, missing = seam.make_aliases('shim.o', ['_app'])
+            self.assertEqual(missing, [])
+            self.assertIn('.set _app, _other', foundation)
 
     def test_swift_and_link_commands_have_required_flags(self):
         work = Path('/tmp/work')

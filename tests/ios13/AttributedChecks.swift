@@ -37,7 +37,7 @@ struct AttributedChecks {
         var baseAttributes = AttributeContainer()
         baseAttributes[WeightKey.self] = 7
         baseAttributes[TagKey.self] = "alpha"
-        var text = AttributedString("Hello", attributes: baseAttributes)
+        let text = AttributedString("Hello", attributes: baseAttributes)
         check(String(text.characters) == "Hello", "attributed init keeps text")
         check(text[WeightKey.self] == 7, "typed Int attribute reads back")
         check(text[TagKey.self] == "alpha", "typed String attribute reads back")
@@ -159,7 +159,7 @@ struct AttributedChecks {
         check(edited[edited.startIndex..<edited.characters.index(edited.startIndex, offsetBy: 2)][WeightKey.self] == 7, "insert keeps prefix attributes")
         check(edited[edited.characters.index(edited.startIndex, offsetBy: 2)..<edited.characters.index(edited.startIndex, offsetBy: 4)][TagKey.self] == "mid", "insert carries inserted attributes")
         let removeLower = edited.characters.index(edited.startIndex, offsetBy: 4)
-        let removeUpper = edited.characters.index(edited.startIndex, offsetBy: 6)
+        let removeUpper = edited.characters.index(edited.startIndex, offsetBy: 7)
         edited.removeSubrange(removeLower..<removeUpper)
         check(String(edited.characters) == "HeXY!", "removeSubrange removes text")
         check(edited[edited.startIndex..<edited.characters.index(edited.startIndex, offsetBy: 2)][WeightKey.self] == 7, "removeSubrange preserves prefix attributes")
@@ -228,7 +228,7 @@ struct AttributedChecks {
         check(replaceCopy[WeightKey.self] == 9 && replaceCopy[TagKey.self] == "u", "replacingAttributes replaces matching")
 
         // String, index, range, NSRange, and NSAttributedString bridges.
-        var bridged = AttributedString("Hello World", attributes: baseAttributes)
+        let bridged = AttributedString("Hello World", attributes: baseAttributes)
         let bridgeLower = bridged.characters.index(bridged.startIndex, offsetBy: 6)
         let plainText = String(bridged.characters)
         check(plainText == "Hello World", "String(CharacterView) bridge")

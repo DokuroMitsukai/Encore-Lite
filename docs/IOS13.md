@@ -28,29 +28,36 @@ python3 -m unittest discover -s tests -p 'test_ios13*.py'
 python3 tweak/tests/system15.py
 ```
 
-The library build stages Xcode’s arm64 concurrency back-deployment library alongside `build/ios13/17A860/compat/EncoreApps16.dylib`. Override the input with `ENCORE_IOS13_CONCURRENCY` when the toolchain uses another location. Keep both files together. The library uses classic fixups, Swift library evolution, the iOS 15 uniqueness wrappers, Objective-C retain/release thunks, lock metadata, and Foundation backports for URL operations, configuration-aware coding and asynchronous notifications.
+The library build stages Xcode’s arm64 concurrency back-deployment library alongside `build/ios13/17A860/compat/EncoreApps16.dylib`. Override the input with `ENCORE_IOS13_CONCURRENCY` when the toolchain uses another location. Keep both files together. The library uses classic fixups, Swift library evolution, the iOS 15 uniqueness wrappers, Objective-C retain/release thunks, lock metadata, and Foundation backports for URL operations, configuration-aware coding asynchronous notifications, date formatting, attributed text, currency, sorting and localization.
 
 The control app uses legacy table cells, a document-type picker and named WebKit message handler removal. The experimental host is available only when compiled with `ENCORE_EXPERIMENTAL_IOS13=1` and only for iOS 13.1.x. Its capabilities are zero. The control app is a separate diagnostic build. It cannot patch or install apps. The default host selection still excludes iOS 13.
 
 The audit checks minimum OS, classic fixups, strong dependencies and required imports. It also checks weak concurrency imports because the async code uses them. Four weak Swift 6 protocol requirement descriptors are optional on this older runtime. Strong references to those descriptors still fail if absent. To measure the remaining work against a full iOS 15 build, add `--reference build/ios15/19G71/compat/EncoreApps16.dylib` to the audit. The resulting `compat/reference-remaining.tsv` lists required provider/symbol pairs that lack a matching host or backport export. Matching names alone do not verify redirection or ABI behavior.
 
-For the reference below, the companion covers 151 gaps and the shim exports match 18 Foundation and two Swift core names. That leaves 840 of 1,011 gaps. The experimental binaries have no missing required imports against this baseline. Seven weak symbols are absent in the shim, including the four descriptors, two force-load markers and an iOS 18 guarded typed-throw hook.
+## SwiftUI and Foundation checks
 
-To reproduce the Foundation breakdown and run the three native smoke checks on the Mac, use the following commands. These checks exercise the host Swift runtime. Testing the staged runtime still requires an iOS device.
+The build compiles the overlays under separate Swift ABI module names. The Date and SwiftUI manifests list client names that can differ by an extension marker. The build fails if it cannot find the corresponding definition. The rounding rule conformance compiles separately without importing the SDK's newer Foundation conformance.
+
+After building, run the native Foundation and concurrency checks and compile an independent Swift client on macOS. The client uses Apple's iOS 15 declarations. The test compares its SwiftUI and Foundation imports against 17A860 exports and the new library. It does not execute that iOS client. To regenerate the provider report, supply the iOS 15 reference binary described below.
 
 ```sh
+python3 tests/ios13_overlays.py
 p=build/ios13/17A860
-xcrun nm -arch arm64 -m build/ios15/19G71/compat/EncoreApps16.dylib > "$p/encore.imports"
+ref=build/ios15/19G71/compat/EncoreApps16.dylib
+xcrun nm -arch arm64 -m "$ref" > "$p/encore.imports"
 python3 scripts/ios13_foundation.py --out "$p/compat/foundation.tsv"
-xcrun swiftc -enable-library-evolution -module-name Encore13 -module-abi-name Foundation \
-  shims/older13/foundation/CodingConfiguration.swift tests/ios13/CodingConfigurationChecks.swift -o "$p/checkCoding"
-"$p/checkCoding"
-xcrun swiftc -parse-as-library -swift-version 5 -module-name Encore13 \
-  shims/older13/foundation/Notifications.swift tests/ios13/NotificationsCheck.swift -o "$p/checkNotifications"
-python3 -c 'import subprocess, sys; subprocess.run([sys.argv[1]], timeout=8, check=True)' "$p/checkNotifications"
-xcrun swiftc -parse-as-library shims/older13/runtime/Smoke.swift tests/ios13/SmokeCheck.swift -o "$p/checkSmoke"
-"$p/checkSmoke"
+python3 scripts/check_lite_ios13.py --reference "$ref" --app "$p/app/EncoreLite.app/EncoreLite"
 ```
+
+For this reference, 355 of 1,011 provider and symbol pairs still lack matching exports. These include 192 SwiftUI pairs. Of 811 Foundation and libswiftFoundation imports, the original providers cover 490 and the shim matches 319. The remaining two are grammatical inflection and the Objective-C lazy class naming hook. Keep the newer generic-class hook out of the 13.1 build until its runtime dependencies are available.
+
+Important limitations on 13.1 include the following.
+
+- Lazy stacks render eagerly and cannot pin headers. Full-screen covers use sheets. Menus, search placement, redaction and scene selection approximate newer behavior. Test them on the phone before enabling app patching.
+- The focus bridge supports projected bindings and scoped values. It requires a unique visible UITextField or UITextView with matching bounds. The full FocusState property wrapper remains unavailable. On the phone, test switching between fields, dismissal and cell reuse.
+- The accessibility backports target generic views and chained accessibility modifiers. A concrete Text overload returning Text has a different ABI and remains unsupported.
+- Attributed date formatting currently returns the rendered text without field annotations. Narrow and condensed time units use the closest legacy formatter styles.
+- Newer SwiftUI protocol requirements introduce weak references. Static checks cannot verify witness table behavior on the iOS 13 runtime. Scene, widget, toolbar, table and shape-style code still depend on unavailable framework facilities.
 
 ## Loader decision
 

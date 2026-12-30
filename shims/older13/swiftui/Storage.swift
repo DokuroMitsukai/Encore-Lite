@@ -62,8 +62,7 @@ public struct AppStorage<Value>: DynamicProperty {
     }
 
     public var projectedValue: Binding<Value> {
-        Binding(get: { self.wrappedValue },
-                set: { self.wrappedValue = $0 })
+        observer.projectedValue.value
     }
 }
 
@@ -157,8 +156,7 @@ public struct SceneStorage<Value>: DynamicProperty {
     }
 
     public var projectedValue: Binding<Value> {
-        Binding(get: { self.wrappedValue },
-                set: { self.wrappedValue = $0 })
+        observer.projectedValue.value
     }
 }
 
@@ -272,6 +270,8 @@ public struct StateObject<ObjectType: ObservableObject>: DynamicProperty {
 
     public var wrappedValue: ObjectType {
         let storage = box.wrappedValue
+        // Register the body as a reader so an object change triggers a refresh.
+        _ = tick.wrappedValue
         let invalidation = tick
         storage.invalidate = {
             invalidation.wrappedValue &+= 1

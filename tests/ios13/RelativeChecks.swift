@@ -140,8 +140,8 @@ struct RelativeChecks {
         for (componentStyle, formatterStyle) in [
             (Date.Encore13::ComponentsFormatStyle.Style.wide, DateComponentsFormatter.UnitsStyle.full),
             (.abbreviated, .abbreviated),
-            (.condensedAbbreviated, .condensedAbbreviated),
-            (.narrow, .narrow),
+            (.condensedAbbreviated, .short),
+            (.narrow, .abbreviated),
             (.spellOut, .spellOut)
         ] {
             let candidate = Date.Encore13::ComponentsFormatStyle(
@@ -151,8 +151,9 @@ struct RelativeChecks {
                 fields: hourMinuteSecond
             )
             let formatter = DateComponentsFormatter()
-            formatter.calendar = calendar
-            formatter.locale = locale
+            var localized = calendar
+            localized.locale = locale
+            formatter.calendar = localized
             formatter.allowedUnits = [.hour, .minute, .second]
             formatter.unitsStyle = formatterStyle
             let expected = formatter.string(from: start, to: end) ?? ""

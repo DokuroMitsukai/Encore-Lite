@@ -1,10 +1,17 @@
 import Foundation
 
-@dynamicMemberLookup
 public enum AttributeDynamicLookup {
     public subscript<T: AttributedStringKey>(_: T.Type) -> T {
         fatalError("AttributeDynamicLookup is only a key path marker")
     }
+}
+
+// Foundation may bridge NSNumber back as Int64 even for an Int key.
+// Ask the Objective-C bridge to perform a checked conversion in that case.
+private func attributeCast<T>(_ raw: AnyHashable) -> T? {
+    if let value = raw.base as? T { return value }
+    guard let number = raw.base as? NSNumber else { return nil }
+    return number as? T
 }
 
 public protocol AttributedStringAttributeMutation {
@@ -41,7 +48,7 @@ public struct AttributeContainer: Equatable, Hashable, CustomStringConvertible {
 
     public subscript<K: AttributedStringKey>(_: K.Type) -> K.Value? {
         get {
-            _values[K.name]?.base as? K.Value
+            _values[K.name].flatMap { attributeCast($0) }
         }
         set {
             if let newValue = newValue {
@@ -222,7 +229,7 @@ public struct AttributedString: AttributedStringProtocol {
         var result: K.Value?
         var found = false
         for index in range {
-            guard let raw = _attributes[index][K.name], let value = raw.base as? K.Value else {
+            guard let raw = _attributes[index][K.name], let value: K.Value = attributeCast(raw) else {
                 return nil
             }
             if !found {
@@ -1018,6 +1025,11 @@ extension String.Index {
 }
 
 extension String {
+    // The SDK inlines String.init(_:) through this entry point.
+    public init(_characters characters: AttributedString.CharacterView) {
+        self.init(characters)
+    }
+
     public init(_ characters: AttributedString.CharacterView) {
         var text = ""
         for character in characters {
