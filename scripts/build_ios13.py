@@ -24,16 +24,27 @@ RPATHS = ('@loader_path', '/usr/lib/swift')
 MODULES = (
     (('runtime', 'foundation'), 'Encore13', 'Foundation', 'foundation/date-symbols.txt'),
     (('types',), 'EncoreTypes13', 'UniformTypeIdentifiers', None),
+    (('uikit',), 'EncoreUIKit13', 'UIKit', None),
     (('swiftui',), 'EncoreUI13', 'SwiftUI', 'swiftui/extension-symbols.txt'),
     (('storekit',), 'EncoreStore13', 'StoreKit', None),
     (('mapkit',), 'EncoreMap13', '_MapKit_SwiftUI', None),
+    (('avkit',), 'EncoreAVKit13', '_AVKit_SwiftUI', None),
+    (('photos',), 'EncorePhotos13', 'PhotosUI', None),
+    (('avfoundation',), 'EncoreAVFoundation13', 'AVFoundation', None),
+    (('combine',), 'EncoreCombine13', 'Combine', None),
+    (('os',), 'EncoreOS13', 'os', None),
+    (('dispatch',), 'EncoreDispatch13', 'Dispatch', None),
+    (('cryptokit',), 'EncoreCryptoKit13', 'CryptoKit', None),
+    (('quartzcore',), 'EncoreQuartzCore13', 'QuartzCore', None),
+    (('swiftcore',), 'EncoreSwift13', 'Swift', None),
     (('cloudkit',), 'EncoreCloud13', 'CloudKit', None),
     (('coredata',), 'EncoreData13', 'CoreData', None),
     # No Foundation import here, otherwise the SDK supplies its own conformance.
     (('rounding',), 'EncoreRounding', 'Foundation', None),
 )
-C_AREAS = ('uikit', 'frameworks')
-AREAS = tuple(area for areas, *_ in MODULES for area in areas) + C_AREAS
+SWIFT_AREAS = tuple(area for areas, *_ in MODULES for area in areas)
+C_AREAS = ('frameworks',)
+AREAS = tuple(dict.fromkeys(SWIFT_AREAS + C_AREAS))
 SOURCE_SUFFIXES = ('.c', '.m', '.swift')
 
 
@@ -100,10 +111,6 @@ def link_command(sdk, output, objects, companion):
         '-emit-library',
         '-no-stdlib-rpath',
         '-Xlinker', '-no_fixup_chains',
-        # FocusState is only a namespace for Binding. Never route an app's
-        # actual frozen property wrapper to this empty parent type.
-        '-Xlinker', '-unexported_symbol', '-Xlinker', '_$s7SwiftUI10FocusStateVMa',
-        '-Xlinker', '-unexported_symbol', '-Xlinker', '_$s7SwiftUI10FocusStateVMn',
         '-Xlinker', '-install_name', '-Xlinker', INSTALL_NAME,
         '-Xlinker', '-rpath', '-Xlinker', RPATHS[0],
         '-Xlinker', '-rpath', '-Xlinker', RPATHS[1],

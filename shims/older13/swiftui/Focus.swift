@@ -4,12 +4,56 @@ import UIKit
 
 // MARK: - FocusState
 
-public struct FocusState<Value: Hashable> {
-    // On iOS 13 only the projected binding exists; the outer wrapper is just a namespace.
+private final class EncoreFocusStateBox<Value> {
+    var value: Value
+    init(_ value: Value) { self.value = value }
+}
+
+@frozen
+@propertyWrapper
+public struct FocusState<Value: Hashable>: DynamicProperty {
+    // Matches SwiftUI's frozen field order: value, location (optional class), resetValue.
+    @usableFromInline internal var value: Value
+    @usableFromInline internal var location: AnyObject?
+    @usableFromInline internal var resetValue: Value
+
+    public init() where Value == Bool {
+        self.value = false
+        self.location = EncoreFocusStateBox<Value>(false)
+        self.resetValue = false
+    }
+
+    public init<T>() where Value == T?, T: Hashable {
+        self.value = nil
+        self.location = EncoreFocusStateBox<Value>(nil)
+        self.resetValue = nil
+    }
+
+    public var wrappedValue: Value {
+        get { (location as? EncoreFocusStateBox<Value>)?.value ?? value }
+        nonmutating set {
+            (location as? EncoreFocusStateBox<Value>)?.value = newValue
+        }
+    }
+
+    public var projectedValue: Binding {
+        let box = location as? EncoreFocusStateBox<Value>
+        return Binding(_binding: SwiftUI.Binding(
+            get: { box?.value ?? value },
+            set: { newValue in
+                box?.value = newValue
+            }
+        ))
+    }
+
     @frozen
     @propertyWrapper
     public struct Binding {
         private var _binding: SwiftUI.Binding<Value>
+
+        fileprivate init(_binding: SwiftUI.Binding<Value>) {
+            self._binding = _binding
+        }
 
         public var wrappedValue: Value {
             get { _binding.wrappedValue }

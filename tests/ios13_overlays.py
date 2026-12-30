@@ -79,6 +79,22 @@ def main():
             '_$s7SwiftUI4ViewPAAE10searchable4text9placement6prompt11suggestionsQrAA7BindingVySSG_AA20SearchFieldPlacementVAA18LocalizedStringKeyVqd__yXEtAaBRd__lF',
             '_$s7SwiftUI4ViewPAAE10searchable4text9placement6prompt11suggestionsQrAA7BindingVySSG_AA20SearchFieldPlacementVAA4TextVSgqd__yXEtAaBRd__lF',
             '_$s7SwiftUI4ViewPAAE10searchable4text9placement6prompt11suggestionsQrAA7BindingVySSG_AA20SearchFieldPlacementVqd_0_qd__yXEtAaBRd__SyRd_0_r0_lF',
+            '_$s7SwiftUI14InsetListStyleVAA0dE0AAWP',
+            '_$s7SwiftUI16PageTabViewStyleVAA0deF0AAWP',
+            '_$s7SwiftUI30_SafeAreaRegionsIgnoringLayoutVAA12ViewModifierAAWP',
+            '_$s7SwiftUI10FocusStateVACySbGycSbRszrlufC',
+            '_$s7SwiftUI10AppStorageV12wrappedValue_5storeACySbGSb_SSSo14NSUserDefaultsCSgtcSbRszlufC',
+            '_$s7SwiftUI17EnvironmentValuesV14listRowSpacing12CoreGraphics7CGFloatVSgvg',
+            '_$s7SwiftUI17EnvironmentValuesV8textCaseAA4TextV0F0OSgvg',
+            '_$s7SwiftUI11ControlSizeO5largeyA2CmFWC',
+            '_$s7SwiftUI4FontV9TextStyleO6title2yA2EmFWC',
+            '_$s7SwiftUI10ShapeStyleP6_apply2toyAA01_cd1_C0Vz_tFTq',
+            '_$s10Foundation15AttributeScopesO7SwiftUIE0D12UIAttributesV04FontB0ON',
+            '_$s7Combine14AsyncPublisherV8IteratorV4next6OutputQzSgyYaF',
+            '_$s2os6LoggerV9subsystem8categoryACSS_SStcfC',
+            '_$s8Dispatch0A8WorkItemC5flags5blockAcA0abC5FlagsV_yyXBtcfc',
+            '_$s9CryptoKit4P256O7SigningO9PublicKeyV17derRepresentation10Foundation4DataVvg',
+            '_$s12AVFoundation22AVPartialAsyncPropertyCAASo7AVAssetCRbzlE8durationAA07AVAsyncD0CyxSo6CMTimeaGvgZ',
         }
         missing = required - exports
         if missing:

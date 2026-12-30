@@ -5,6 +5,12 @@
 import Foundation
 import StoreKit
 
+fileprivate enum EncoreStore13TransactionSource: Sendable {
+    case updates
+    case unfinished
+    case empty
+}
+
 @frozen public enum VerificationResult<SignedType> {
     public enum VerificationError: Error, Equatable, Hashable, Sendable {
         case revokedCertificate
@@ -67,7 +73,7 @@ extension EncoreStore13::VerificationResult: Hashable where SignedType: Hashable
 
 extension EncoreStore13::VerificationResult: Sendable where SignedType: Sendable {}
 
-public struct Transaction: Equatable, Sendable {
+public struct Transaction: Equatable, Hashable, Sendable {
     public struct OfferType: RawRepresentable, Hashable, Sendable {
         public let rawValue: Int
 
@@ -83,19 +89,45 @@ public struct Transaction: Equatable, Sendable {
         public typealias RawValue = Int
     }
 
+    public struct OwnershipType: RawRepresentable, Hashable, Sendable {
+        public let rawValue: String
+
+        public init(rawValue: String) {
+            self.rawValue = rawValue
+        }
+
+        public static let purchased = OwnershipType(rawValue: "PURCHASED")
+        public static let familyShared = OwnershipType(rawValue: "FAMILY_SHARED")
+
+        public typealias RawValue = String
+    }
+
     public let id: UInt64
     public let originalID: UInt64
     public let productID: String
+    public let purchaseDate: Date
+    public let originalPurchaseDate: Date
+    public let purchasedQuantity: Int
 
     public var offerID: String? { nil }
     public var offerType: OfferType? { nil }
     public var subscriptionGroupID: String? { nil }
+    public var isUpgraded: Bool { false }
+    public var productType: EncoreStore13::Product.ProductType { .unknown }
+    public var ownershipType: OwnershipType { .purchased }
+    public var expirationDate: Date? { nil }
+    public var revocationDate: Date? { nil }
+    public var appAccountToken: UUID? { nil }
 
     public static func == (lhs: EncoreStore13::Transaction,
                            rhs: EncoreStore13::Transaction) -> Bool {
         lhs.id == rhs.id
             && lhs.originalID == rhs.originalID
             && lhs.productID == rhs.productID
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
     }
 
     internal init?(_ transaction: SKPaymentTransaction) {
@@ -121,9 +153,15 @@ public struct Transaction: Equatable, Sendable {
         } else {
             originalID = id
         }
+        let rawPurchaseDate: Date? = transaction.transactionDate
+        let rawOriginalDate: Date? = transaction.original?.transactionDate
+        let purchaseDate = rawPurchaseDate ?? rawOriginalDate ?? Date(timeIntervalSince1970: 0)
         self.id = id
         self.originalID = originalID
         self.productID = transaction.payment.productIdentifier
+        self.purchaseDate = purchaseDate
+        self.originalPurchaseDate = rawOriginalDate ?? purchaseDate
+        self.purchasedQuantity = max(1, transaction.payment.quantity)
     }
 
     public struct Transactions: AsyncSequence, Sendable {
@@ -148,22 +186,58 @@ public struct Transaction: Equatable, Sendable {
             }
         }
 
-        fileprivate init() {}
+        fileprivate let source: EncoreStore13TransactionSource
+
+        fileprivate init(source: EncoreStore13TransactionSource = .updates) {
+            self.source = source
+        }
 
         public __consuming func makeAsyncIterator() -> EncoreStore13::Transaction.Transactions.AsyncIterator {
             let registration = EncoreStore13TransactionRegistration()
-            let stream = AsyncStream<EncoreStore13::VerificationResult<EncoreStore13::Transaction>> { continuation in
-                continuation.onTermination = { [weak registration] _ in
-                    registration?.cancel()
+            let stream: AsyncStream<EncoreStore13::VerificationResult<EncoreStore13::Transaction>>
+            switch source {
+            case .updates:
+                stream = AsyncStream<EncoreStore13::VerificationResult<EncoreStore13::Transaction>> { continuation in
+                    continuation.onTermination = { [weak registration] _ in
+                        registration?.cancel()
+                    }
+                    registration.install(continuation)
                 }
-                registration.install(continuation)
+            case .unfinished:
+                let snapshot: [EncoreStore13::VerificationResult<EncoreStore13::Transaction>] =
+                    SKPaymentQueue.default().transactions.compactMap { rawTransaction in
+                        guard let value = EncoreStore13::Transaction(rawTransaction) else { return nil }
+                        return .unverified(value, .missingRequiredProperties)
+                    }
+                stream = AsyncStream<EncoreStore13::VerificationResult<EncoreStore13::Transaction>> { continuation in
+                    for result in snapshot {
+                        continuation.yield(result)
+                    }
+                    continuation.finish()
+                }
+            case .empty:
+                stream = AsyncStream<EncoreStore13::VerificationResult<EncoreStore13::Transaction>> { continuation in
+                    continuation.finish()
+                }
             }
             return EncoreStore13::Transaction.Transactions.AsyncIterator(stream.makeAsyncIterator(), registration)
         }
     }
 
     public static var updates: EncoreStore13::Transaction.Transactions {
-        EncoreStore13::Transaction.Transactions()
+        EncoreStore13::Transaction.Transactions(source: .updates)
+    }
+
+    public static var all: EncoreStore13::Transaction.Transactions {
+        EncoreStore13::Transaction.Transactions(source: .empty)
+    }
+
+    public static var currentEntitlements: EncoreStore13::Transaction.Transactions {
+        EncoreStore13::Transaction.Transactions(source: .empty)
+    }
+
+    public static var unfinished: EncoreStore13::Transaction.Transactions {
+        EncoreStore13::Transaction.Transactions(source: .unfinished)
     }
 }
 

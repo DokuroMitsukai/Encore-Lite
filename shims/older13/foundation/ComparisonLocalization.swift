@@ -601,6 +601,7 @@ public enum NumberFormatStyleConfiguration {
         public static var never: Grouping { Grouping(raw: "never") }
 
         public var description: String { raw }
+        internal var _encoreRaw: String { raw }
     }
 
     public struct Precision: Codable, Hashable, Sendable {
@@ -653,6 +654,8 @@ public enum NumberFormatStyleConfiguration {
         public static func fractionLength(_ length: Int) -> Precision {
             Precision(values: [3, nil, nil, length, length])
         }
+
+        internal var _encoreValues: [Int?] { values }
     }
 
     public struct DecimalSeparatorDisplayStrategy: Codable, Hashable, CustomStringConvertible, Sendable {
@@ -666,6 +669,7 @@ public enum NumberFormatStyleConfiguration {
         public static var always: DecimalSeparatorDisplayStrategy { DecimalSeparatorDisplayStrategy(raw: "always") }
 
         public var description: String { raw }
+        internal var _encoreRaw: String { raw }
     }
 
     public struct SignDisplayStrategy: Codable, Hashable, CustomStringConvertible, Sendable {
@@ -683,6 +687,7 @@ public enum NumberFormatStyleConfiguration {
         }
 
         public var description: String { raw }
+        internal var _encoreRaw: String { raw }
     }
 
     public struct Notation: Codable, Hashable, CustomStringConvertible, Sendable {
@@ -697,6 +702,7 @@ public enum NumberFormatStyleConfiguration {
         public static var compactName: Notation { Notation(raw: "compactName") }
 
         public var description: String { raw }
+        internal var _encoreRaw: String { raw }
     }
 }
 
@@ -709,6 +715,7 @@ public struct MeasurementFormatUnitUsage<UnitType>: Codable, Hashable, Sendable 
 
     public static var general: MeasurementFormatUnitUsage<UnitType> { Self(raw: "general") }
     public static var asProvided: MeasurementFormatUnitUsage<UnitType> { Self(raw: "asProvided") }
+    internal var _encoreRaw: String { raw }
 }
 
 extension MeasurementFormatUnitUsage where UnitType == UnitTemperature {

@@ -88,8 +88,7 @@ class BuildTests(unittest.TestCase):
     def test_backports_use_separate_abi_modules(self):
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory)
-            sources = [work / area / 'Input.swift' for area in build_ios13.AREAS
-                       if area not in build_ios13.C_AREAS]
+            sources = [work / area / 'Input.swift' for area in build_ios13.SWIFT_AREAS]
             with mock.patch.object(build_ios13, 'run') as run, mock.patch.object(build_ios13, 'add_aliases'):
                 build_ios13.compile_sources(work, 'SDK', sources)
             commands = [call.args[0] for call in run.call_args_list if '-module-name' in call.args[0]]

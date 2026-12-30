@@ -37,6 +37,7 @@ public struct Map<Content>: View where Content: View {
     private let interactionModes: MapInteractionModes
     private let showsUserLocation: Bool
     private let userTrackingMode: Binding<MapUserTrackingMode>?
+    private let annotationProvider: (() -> [EncoreMapAnnotation])?
 
     public init(
         coordinateRegion: Binding<MKCoordinateRegion>,
@@ -44,10 +45,9 @@ public struct Map<Content>: View where Content: View {
         showsUserLocation: Bool = false,
         userTrackingMode: Binding<MapUserTrackingMode>? = nil
     ) where Content == _DefaultMapContent {
-        self.mode = .region(coordinateRegion)
-        self.interactionModes = interactionModes
-        self.showsUserLocation = showsUserLocation
-        self.userTrackingMode = userTrackingMode
+        self.init(mode: .region(coordinateRegion), interactionModes: interactionModes,
+                  showsUserLocation: showsUserLocation, userTrackingMode: userTrackingMode,
+                  annotationProvider: nil)
     }
 
     public init(
@@ -56,10 +56,23 @@ public struct Map<Content>: View where Content: View {
         showsUserLocation: Bool = false,
         userTrackingMode: Binding<MapUserTrackingMode>? = nil
     ) where Content == _DefaultMapContent {
-        self.mode = .rect(mapRect)
+        self.init(mode: .rect(mapRect), interactionModes: interactionModes,
+                  showsUserLocation: showsUserLocation, userTrackingMode: userTrackingMode,
+                  annotationProvider: nil)
+    }
+
+    init(
+        mode: EncoreMapMode,
+        interactionModes: MapInteractionModes,
+        showsUserLocation: Bool,
+        userTrackingMode: Binding<MapUserTrackingMode>?,
+        annotationProvider: (() -> [EncoreMapAnnotation])?
+    ) {
+        self.mode = mode
         self.interactionModes = interactionModes
         self.showsUserLocation = showsUserLocation
         self.userTrackingMode = userTrackingMode
+        self.annotationProvider = annotationProvider
     }
 
     public var body: some View {
@@ -67,12 +80,13 @@ public struct Map<Content>: View where Content: View {
             mode: mode,
             interactionModes: interactionModes,
             showsUserLocation: showsUserLocation,
-            userTrackingMode: userTrackingMode
+            userTrackingMode: userTrackingMode,
+            annotationProvider: annotationProvider
         )
     }
 }
 
-private enum EncoreMapMode {
+enum EncoreMapMode {
     case region(Binding<MKCoordinateRegion>)
     case rect(Binding<MKMapRect>)
 }
@@ -82,6 +96,7 @@ private struct EncoreMapRepresentable: UIViewRepresentable {
     let interactionModes: MapInteractionModes
     let showsUserLocation: Bool
     let userTrackingMode: Binding<MapUserTrackingMode>?
+    let annotationProvider: (() -> [EncoreMapAnnotation])?
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -112,6 +127,7 @@ private struct EncoreMapRepresentable: UIViewRepresentable {
             coordinator.apply(rect: binding.wrappedValue, to: map)
         }
         coordinator.apply(userTrackingMode: userTrackingMode, authorized: authorized, to: map)
+        coordinator.applyAnnotations(to: map)
     }
 
     static func dismantleUIView(_ map: MKMapView, coordinator: Coordinator) {
@@ -198,6 +214,55 @@ private struct EncoreMapRepresentable: UIViewRepresentable {
             let next: MapUserTrackingMode = (mode == .follow || mode == .followWithHeading) ? .follow : .none
             guard let binding = parent.userTrackingMode, binding.wrappedValue != next else { return }
             binding.wrappedValue = next
+        }
+
+        func applyAnnotations(to map: MKMapView) {
+            let wanted = parent.annotationProvider?() ?? []
+            let existing = map.annotations.compactMap { $0 as? EncoreAnnotationPoint }
+            if existing.count != wanted.count {
+                if !existing.isEmpty { map.removeAnnotations(existing) }
+                for item in wanted { map.addAnnotation(EncoreAnnotationPoint(item)) }
+                return
+            }
+            for (point, item) in zip(existing, wanted) {
+                point.item = item
+                if point.coordinate.latitude != item.coordinate.latitude
+                    || point.coordinate.longitude != item.coordinate.longitude {
+                    point.coordinate = item.coordinate
+                }
+                if let view = map.view(for: point) as? EncoreHostedAnnotationView,
+                   case .view(let content) = item.kind {
+                    view.show(content, anchorPoint: item.anchorPoint)
+                }
+            }
+        }
+
+        func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+            guard let point = annotation as? EncoreAnnotationPoint else { return nil }
+            switch point.item.kind {
+            case .pin:
+                let identifier = "encore.pin"
+                let view = (mapView.dequeueReusableAnnotationView(withIdentifier: identifier) as? MKPinAnnotationView)
+                    ?? MKPinAnnotationView(annotation: point, reuseIdentifier: identifier)
+                view.annotation = point
+                if let tint = encoreAnnotationColor(point.item.tint) { view.pinTintColor = tint }
+                return view
+            case .marker:
+                let identifier = "encore.marker"
+                let view = (mapView.dequeueReusableAnnotationView(withIdentifier: identifier) as? MKMarkerAnnotationView)
+                    ?? MKMarkerAnnotationView(annotation: point, reuseIdentifier: identifier)
+                view.annotation = point
+                view.markerTintColor = encoreAnnotationColor(point.item.tint)
+                view.titleVisibility = .adaptive
+                return view
+            case .view(let content):
+                let identifier = "encore.view"
+                let view = (mapView.dequeueReusableAnnotationView(withIdentifier: identifier) as? EncoreHostedAnnotationView)
+                    ?? EncoreHostedAnnotationView(annotation: point, reuseIdentifier: identifier)
+                view.annotation = point
+                view.show(content, anchorPoint: point.item.anchorPoint)
+                return view
+            }
         }
     }
 }

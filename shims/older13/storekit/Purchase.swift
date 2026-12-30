@@ -147,6 +147,8 @@ extension EncoreStore13::Product {
         internal enum Kind: Equatable, Hashable, Sendable {
             case quantity(Int)
             case custom(key: String, value: String)
+            case appAccountToken(UUID)
+            case promotionalOffer(offerID: String, keyID: String, nonce: UUID, signature: Data, timestamp: Int)
         }
 
         internal let kind: Kind
@@ -161,6 +163,28 @@ extension EncoreStore13::Product {
 
         public static func custom(key: String, value: String) -> EncoreStore13::Product.PurchaseOption {
             EncoreStore13::Product.PurchaseOption(kind: .custom(key: key, value: value))
+        }
+
+        public static func appAccountToken(_ token: UUID) -> EncoreStore13::Product.PurchaseOption {
+            EncoreStore13::Product.PurchaseOption(kind: .appAccountToken(token))
+        }
+
+        public static func promotionalOffer(
+            offerID: String,
+            keyID: String,
+            nonce: UUID,
+            signature: Data,
+            timestamp: Int
+        ) -> EncoreStore13::Product.PurchaseOption {
+            EncoreStore13::Product.PurchaseOption(
+                kind: .promotionalOffer(
+                    offerID: offerID,
+                    keyID: keyID,
+                    nonce: nonce,
+                    signature: signature,
+                    timestamp: timestamp
+                )
+            )
         }
     }
 
@@ -229,6 +253,10 @@ private func encoreLegacyQuantity(from options: Set<EncoreStore13::Product.Purch
             quantities.append(quantity)
         case .custom(let key, _):
             customKeys.append(key)
+        case .appAccountToken:
+            throw EncoreLegacyStoreKitError.unsupportedPurchaseOption("appAccountToken")
+        case .promotionalOffer(let offerID, _, _, _, _):
+            throw EncoreLegacyStoreKitError.unsupportedPurchaseOption("promotionalOffer(\(offerID))")
         }
     }
     if customKeys.count != Set(customKeys).count {

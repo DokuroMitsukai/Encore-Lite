@@ -1,5 +1,6 @@
 import Foundation
 
+@dynamicMemberLookup
 public enum AttributeDynamicLookup {
     public subscript<T: AttributedStringKey>(_: T.Type) -> T {
         fatalError("AttributeDynamicLookup is only a key path marker")
