@@ -48,6 +48,13 @@ elif args[0] == '-replace':
     data[key] = value
     with open(path, 'wb') as f:
         plistlib.dump(data, f, fmt=plistlib.FMT_XML)
+elif args[0] == '-insert':
+    key, value, path = args[1], args[3], args[-1]
+    with open(path, 'rb') as f:
+        data = plistlib.load(f)
+    data[key] = value
+    with open(path, 'wb') as f:
+        plistlib.dump(data, f, fmt=plistlib.FMT_XML)
 elif args[0] == '-remove':
     key, path = args[1], args[-1]
     with open(path, 'rb') as f:
@@ -134,6 +141,8 @@ class IOS13AppBuildTests(unittest.TestCase):
             self.assertEqual(info['MinimumOSVersion'], '13.1')
             self.assertEqual(info['CFBundleIdentifier'], 'dev.px86.encorelite')
             self.assertNotIn('UIApplicationSceneManifest', info)
+            self.assertNotIn('UILaunchScreen', info)
+            self.assertEqual(info['UILaunchStoryboardName'], 'LaunchScreen')
             binary = (app / 'EncoreLite').read_bytes()
             self.assertEqual(struct.unpack_from('<I', binary, 0)[0], 0xfeedfacf)
             # LC_BUILD_VERSION starts at offset 32; minos is the third field.

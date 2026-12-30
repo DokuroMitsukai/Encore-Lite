@@ -51,6 +51,10 @@ python3 -I -c "import sys; from pathlib import Path; sys.path.insert(0,'scripts'
 cp "$HERE/Info.plist" "$APP/Info.plist"
 if [[ "$MODE" == ios13 ]]; then
   plutil -replace MinimumOSVersion -string "$PLIST_MIN" "$APP/Info.plist"
+  # iOS 13 ignores UILaunchScreen; without a launch storyboard it runs apps letterboxed.
+  plutil -remove UILaunchScreen "$APP/Info.plist" 2>/dev/null || true
+  plutil -insert UILaunchStoryboardName -string LaunchScreen "$APP/Info.plist"
+  xcrun ibtool --compile "$APP/LaunchScreen.storyboardc" "$HERE/LaunchScreen.storyboard"
   # The app uses the legacy AppDelegate window on iOS 13, not scenes.
   plutil -remove UIApplicationSceneManifest "$APP/Info.plist" 2>/dev/null || true
 fi
