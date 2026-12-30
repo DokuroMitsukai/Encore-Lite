@@ -1963,12 +1963,13 @@ static NSString *const kClear = @"logs";    // a request without an app
 @implementation AppDelegate
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
     self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
-    NSArray *names = @[EL(@"tab.apps"), EL(@"troubleshooting"), EL(@"settings")], *images = @[@"square.grid.2x2", @"wrench.and.screwdriver", @"gearshape"];
+    NSArray *names = @[EL(@"tab.apps"), EL(@"troubleshooting"), EL(@"settings")], *images = @[@"square.grid.2x2", @"wrench.and.screwdriver", @"gearshape"], *fallbacks = @[@"square.grid.2x2", @"wrench", @"gear"];
     NSMutableArray<UIViewController *> *pages = [NSMutableArray array];
     for (Tab tab = TabApps; tab <= TabSettings; tab++) {
         EncoreController *page = [EncoreController new]; page.part = tab;
         [pages addObject:[[UINavigationController alloc] initWithRootViewController:page]];
-        pages[tab].tabBarItem = [[UITabBarItem alloc] initWithTitle:names[tab] image:[UIImage systemImageNamed:images[tab]] tag:tab];
+        UIImage *image = [UIImage systemImageNamed:images[tab]] ?: [UIImage systemImageNamed:fallbacks[tab]];
+        pages[tab].tabBarItem = [[UITabBarItem alloc] initWithTitle:names[tab] image:image tag:tab];
     }
     UITabBarController *tabs = [UITabBarController new]; tabs.viewControllers = pages;
     self.window.rootViewController = tabs;

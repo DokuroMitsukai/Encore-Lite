@@ -187,6 +187,7 @@ class IOS13AppBuildTests(unittest.TestCase):
         self.assertIn('UITableViewCellStyleSubtitle', app)
         self.assertIn('initWithDocumentTypes:', app)
         self.assertIn('UIDocumentPickerModeOpen', app)
+        self.assertIn('*fallbacks = @[@"square.grid.2x2", @"wrench", @"gear"]', app)
         self.assertIn("removeScriptMessageHandlerForName:@\"encore\"", decrypt)
         self.assertNotIn('@interface UIListContentConfiguration', app)
         self.assertNotIn('@interface UTType', app)
