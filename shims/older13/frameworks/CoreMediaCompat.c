@@ -25,3 +25,6 @@ OSStatus CMTimebaseCreateWithSourceClock(CFAllocatorRef allocator,
     if (!create) return -12756; // kCMClockError_UnsupportedOperation
     return create(allocator, sourceClock, timebaseOut);
 }
+
+__attribute__((visibility("default")))
+const CFStringRef kCMFormatDescriptionExtension_BitsPerComponent = CFSTR("BitsPerComponent");

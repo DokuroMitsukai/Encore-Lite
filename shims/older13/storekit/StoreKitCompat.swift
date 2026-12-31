@@ -30,6 +30,10 @@ public enum StoreKitError: Error, LocalizedError {
     }
 }
 
+public struct InvalidRequestError: Error, Sendable {
+    public init() {}
+}
+
 extension EncoreStore13::AppStore {
     public static var canMakePayments: Bool {
         SKPaymentQueue.canMakePayments()

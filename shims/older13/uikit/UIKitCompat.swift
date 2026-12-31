@@ -15,15 +15,53 @@ extension AttributeScopes {
         public typealias DecodingConfiguration = AttributeScopeCodableConfiguration
         public typealias EncodingConfiguration = AttributeScopeCodableConfiguration
 
+        public var font: FontAttribute {
+            fatalError("AttributeScopes.UIKitAttributes.font is a keypath marker")
+        }
+        public var foregroundColor: ForegroundColorAttribute {
+            fatalError("AttributeScopes.UIKitAttributes.foregroundColor is a keypath marker")
+        }
+        public var backgroundColor: BackgroundColorAttribute {
+            fatalError("AttributeScopes.UIKitAttributes.backgroundColor is a keypath marker")
+        }
+        public var paragraphStyle: ParagraphStyleAttribute {
+            fatalError("AttributeScopes.UIKitAttributes.paragraphStyle is a keypath marker")
+        }
+
+        public init() {}
+
         public enum ForegroundColorAttribute: AttributedStringKey {
             public typealias Value = UIColor
             public static let name = "NSColor"
+        }
+
+        public enum BackgroundColorAttribute: AttributedStringKey {
+            public typealias Value = UIColor
+            public static let name = "NSBackgroundColor"
         }
 
         public enum FontAttribute: AttributedStringKey {
             public typealias Value = UIFont
             public static let name = "NSFont"
         }
+
+        public enum ParagraphStyleAttribute: AttributedStringKey {
+            public typealias Value = NSParagraphStyle
+            public static let name = "NSParagraphStyle"
+        }
+    }
+
+    public var uiKit: AttributeScopes.EncoreUIKit13::UIKitAttributes.Type {
+        AttributeScopes.EncoreUIKit13::UIKitAttributes.self
+    }
+}
+
+@available(iOS 15.0, *)
+extension AttributeDynamicLookup {
+    public subscript<T: AttributedStringKey>(
+        dynamicMember keyPath: KeyPath<AttributeScopes.EncoreUIKit13::UIKitAttributes, T>
+    ) -> T {
+        AttributeScopes.EncoreUIKit13::UIKitAttributes()[keyPath: keyPath]
     }
 }
 
@@ -394,6 +432,132 @@ extension UICollectionViewCell {
     }
 }
 
+@available(iOS 15.0, *)
+extension UITableViewHeaderFooterView {
+    public var backgroundConfiguration: EncoreUIKit13::UIBackgroundConfiguration? {
+        get { (objc_getAssociatedObject(self, encoreBackgroundConfigurationKey) as? EncoreBackgroundConfigurationBox)?.value }
+        set {
+            let box = newValue.map { EncoreBackgroundConfigurationBox($0) }
+            objc_setAssociatedObject(self, encoreBackgroundConfigurationKey, box, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+            encoreApplyBackground(newValue, to: self)
+        }
+    }
+}
+
+// MARK: - UIListContentConfiguration (iOS 14/15)
+
+@available(iOS 15.0, *)
+public struct UIListContentConfiguration: UIContentConfiguration {
+    public struct TextProperties {
+        public var font: UIFont = .preferredFont(forTextStyle: .body)
+        public var color: UIColor = .label
+        public var numberOfLines: Int = 1
+        public var lineBreakMode: NSLineBreakMode = .byTruncatingTail
+
+        public init() {}
+    }
+
+    public var text: String?
+    public var secondaryText: String?
+    public var textProperties: TextProperties = TextProperties()
+    public var secondaryTextProperties: TextProperties = {
+        var props = TextProperties()
+        props.font = .preferredFont(forTextStyle: .footnote)
+        props.color = .secondaryLabel
+        return props
+    }()
+    public var directionalLayoutMargins: NSDirectionalEdgeInsets = NSDirectionalEdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16)
+
+    public init() {}
+
+    public static func cell() -> UIListContentConfiguration { UIListContentConfiguration() }
+    public static func subtitleCell() -> UIListContentConfiguration { UIListContentConfiguration() }
+    public static func valueCell() -> UIListContentConfiguration { UIListContentConfiguration() }
+
+    public func makeContentView() -> UIView & UIContentView {
+        EncoreListContentView(configuration: self)
+    }
+
+    public func updated(for state: any EncoreUIKit13::UIConfigurationState) -> UIListContentConfiguration {
+        self
+    }
+}
+
+@available(iOS 15.0, *)
+private final class EncoreListContentView: UIView, UIContentView {
+    private let titleLabel = UILabel()
+    private let subtitleLabel = UILabel()
+    private var stored: any EncoreUIKit13::UIContentConfiguration
+
+    var configuration: any EncoreUIKit13::UIContentConfiguration {
+        get { stored }
+        set {
+            stored = newValue
+            if let list = newValue as? EncoreUIKit13::UIListContentConfiguration {
+                apply(list)
+            }
+        }
+    }
+
+    init(configuration: EncoreUIKit13::UIListContentConfiguration) {
+        self.stored = configuration
+        super.init(frame: .zero)
+        let stack = UIStackView(arrangedSubviews: [titleLabel, subtitleLabel])
+        stack.axis = .vertical
+        stack.spacing = 2
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: layoutMarginsGuide.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: layoutMarginsGuide.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: layoutMarginsGuide.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: layoutMarginsGuide.bottomAnchor),
+        ])
+        apply(configuration)
+    }
+
+    required init?(coder: NSCoder) {
+        self.stored = EncoreUIKit13::UIListContentConfiguration()
+        super.init(coder: coder)
+    }
+
+    private func apply(_ config: EncoreUIKit13::UIListContentConfiguration) {
+        directionalLayoutMargins = config.directionalLayoutMargins
+        titleLabel.text = config.text
+        titleLabel.isHidden = (config.text == nil)
+        titleLabel.font = config.textProperties.font
+        titleLabel.textColor = config.textProperties.color
+        titleLabel.numberOfLines = config.textProperties.numberOfLines
+        titleLabel.lineBreakMode = config.textProperties.lineBreakMode
+        subtitleLabel.text = config.secondaryText
+        subtitleLabel.isHidden = (config.secondaryText == nil)
+        subtitleLabel.font = config.secondaryTextProperties.font
+        subtitleLabel.textColor = config.secondaryTextProperties.color
+        subtitleLabel.numberOfLines = config.secondaryTextProperties.numberOfLines
+        subtitleLabel.lineBreakMode = config.secondaryTextProperties.lineBreakMode
+    }
+}
+
+// MARK: - UIControl event handlers enumeration
+
+@available(iOS 15.0, *)
+extension UIControl {
+    @_silgen_name("$sSo9UIControlC5UIKitE22enumerateEventHandlersyyySo8UIActionCSg_ypSg_10ObjectiveC8SelectorVtSgSo0A6EventsVSbztXEF")
+    public func encoreEnumerateEventHandlers(
+        _ iterator: (UIAction?, (Any?, Selector)?, UIControl.Event, inout Bool) -> Void
+    ) {
+        var stop = false
+        let events = allControlEvents
+        for target in allTargets {
+            guard let actions = actions(forTarget: target, forControlEvent: events) else { continue }
+            for actionName in actions {
+                iterator(nil, (target, NSSelectorFromString(actionName)), events, &stop)
+                if stop { return }
+            }
+        }
+    }
+}
+
 // MARK: - Cell registration
 
 @available(iOS 15.0, *)
@@ -490,6 +654,13 @@ extension UIButton {
             case capsule = 2
         }
 
+        public enum TitleAlignment: Int, Hashable {
+            case automatic = 0
+            case leading = 1
+            case center = 2
+            case trailing = 3
+        }
+
         public var title: String?
         public var attributedTitle: AttributedString?
         public var image: UIImage?
@@ -498,6 +669,8 @@ extension UIButton {
         public var baseBackgroundColor: UIColor?
         public var background: EncoreUIKit13::UIBackgroundConfiguration = .clear()
         public var cornerStyle: CornerStyle = .dynamic
+        public var imagePlacement: NSDirectionalRectEdge = .leading
+        public var titleAlignment: TitleAlignment = .automatic
         public var imagePadding: CGFloat = 0
         public var contentInsets: NSDirectionalEdgeInsets = NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0)
         public var titleLineBreakMode: NSLineBreakMode = .byTruncatingTail

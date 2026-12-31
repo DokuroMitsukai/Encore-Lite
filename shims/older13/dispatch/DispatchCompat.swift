@@ -3,6 +3,15 @@
 import Dispatch
 
 extension DispatchWorkItem {
+    // Allocating entry point (called directly and through the dispatch thunk).
+    @_silgen_name("$s8Dispatch0A8WorkItemC5flags5blockAcA0abC5FlagsV_yyXBtcfC")
+    public static func _encoreDirectAllocatingInit(
+        flags: __owned DispatchWorkItemFlags,
+        block: __owned @escaping @convention(block) () -> Void
+    ) -> DispatchWorkItem {
+        DispatchWorkItem(qos: .unspecified, flags: flags, block: block)
+    }
+
     // Allocating entry point (called through the dispatch thunk).
     @_silgen_name("$s8Dispatch0A8WorkItemC5flags5blockAcA0abC5FlagsV_yyXBtcfCTj")
     public static func _encoreAllocatingInit(

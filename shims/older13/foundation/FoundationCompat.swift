@@ -1787,3 +1787,53 @@ extension URLSession {
         }
     }
 }
+
+// MARK: - URLSession.AsyncBytes & _AsyncBytesBuffer (iOS 15)
+
+public struct _AsyncBytesBuffer {
+    private var data: Data
+    private var offset: Int
+
+    public init(data: Data = Data()) {
+        self.data = data
+        self.offset = 0
+    }
+
+    public mutating func reloadBufferAndNext() async throws -> UInt8? {
+        guard offset < data.count else { return nil }
+        let byte = data[data.index(data.startIndex, offsetBy: offset)]
+        offset += 1
+        return byte
+    }
+}
+
+extension URLSession {
+    public struct AsyncBytes: AsyncSequence {
+        public typealias Element = UInt8
+        private let data: Data
+
+        public init(data: Data = Data()) {
+            self.data = data
+        }
+
+        public struct Iterator: AsyncIteratorProtocol {
+            public var buffer: _AsyncBytesBuffer
+            public mutating func next() async throws -> UInt8? {
+                try await buffer.reloadBufferAndNext()
+            }
+        }
+
+        public func makeAsyncIterator() -> Iterator {
+            Iterator(buffer: _AsyncBytesBuffer(data: data))
+        }
+    }
+
+    @_silgen_name("$sSo12NSURLSessionC10FoundationE5bytes3for8delegateAbCE10AsyncBytesV_So13NSURLResponseCtAC10URLRequestV_So0A12TaskDelegate_pSgtYaKF")
+    public func _encoreBytes(
+        for request: URLRequest,
+        delegate: URLSessionTaskDelegate? = nil
+    ) async throws -> (URLSession.Encore13::AsyncBytes, URLResponse) {
+        let (data, response) = try await self._encoreAsyncData(for: request)
+        return (URLSession.Encore13::AsyncBytes(data: data), response)
+    }
+}

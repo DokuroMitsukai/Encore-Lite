@@ -199,3 +199,39 @@
 }
 
 @end
+
+// MARK: - UTType global constants (iOS 14+)
+
+#define ENCORE_UTTYPE_CONST(sym, uti) \
+    __attribute__((visibility("default"))) UTType *sym = nil;
+
+ENCORE_UTTYPE_CONST(UTTypeBMP, @"com.microsoft.bmp")
+ENCORE_UTTYPE_CONST(UTTypeGIF, @"com.compuserve.gif")
+ENCORE_UTTYPE_CONST(UTTypeHEIC, @"public.heic")
+ENCORE_UTTYPE_CONST(UTTypeHEIF, @"public.heif")
+ENCORE_UTTYPE_CONST(UTTypeImage, @"public.image")
+ENCORE_UTTYPE_CONST(UTTypeJPEG, @"public.jpeg")
+ENCORE_UTTYPE_CONST(UTTypeLivePhoto, @"com.apple.live-photo")
+ENCORE_UTTYPE_CONST(UTTypePDF, @"com.adobe.pdf")
+ENCORE_UTTYPE_CONST(UTTypePNG, @"public.png")
+ENCORE_UTTYPE_CONST(UTTypeRAWImage, @"public.camera-raw-image")
+ENCORE_UTTYPE_CONST(UTTypeTIFF, @"public.tiff")
+ENCORE_UTTYPE_CONST(UTTypeWebP, @"org.webmproject.webp")
+ENCORE_UTTYPE_CONST(UTTypeZIP, @"public.zip-archive")
+
+__attribute__((constructor))
+static void encoreInitUTTypeConstants(void) {
+    UTTypeBMP = [UTType encore_constant:@"com.microsoft.bmp"];
+    UTTypeGIF = [UTType encore_constant:@"com.compuserve.gif"];
+    UTTypeHEIC = [UTType encore_constant:@"public.heic"];
+    UTTypeHEIF = [UTType encore_constant:@"public.heif"];
+    UTTypeImage = [UTType encore_constant:@"public.image"];
+    UTTypeJPEG = [UTType encore_constant:@"public.jpeg"];
+    UTTypeLivePhoto = [UTType encore_constant:@"com.apple.live-photo"];
+    UTTypePDF = [UTType encore_constant:@"com.adobe.pdf"];
+    UTTypePNG = [UTType encore_constant:@"public.png"];
+    UTTypeRAWImage = [UTType encore_constant:@"public.camera-raw-image"];
+    UTTypeTIFF = [UTType encore_constant:@"public.tiff"];
+    UTTypeWebP = [UTType encore_constant:@"org.webmproject.webp"];
+    UTTypeZIP = [UTType encore_constant:@"public.zip-archive"];
+}

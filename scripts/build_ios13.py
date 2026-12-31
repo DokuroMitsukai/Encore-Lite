@@ -39,6 +39,14 @@ MODULES = (
     (('swiftcore',), 'EncoreSwift13', 'Swift', None),
     (('cloudkit',), 'EncoreCloud13', 'CloudKit', None),
     (('coredata',), 'EncoreData13', 'CoreData', None),
+    (('musickit',), 'EncoreMusicKit13', 'MusicKit', None),
+    (('groupactivities',), 'EncoreGroupActivities13', 'GroupActivities', None),
+    (('pencilkit',), 'EncorePencilKit13', 'PencilKit', None),
+    (('widgetkit',), 'EncoreWidgetKit13', 'WidgetKit', None),
+    (('naturallanguage',), 'EncoreNL13', 'NaturalLanguage', None),
+    (('oslog',), 'EncoreOSLog13', 'OSLog', None),
+    (('vision',), 'EncoreVision13', 'Vision', None),
+    (('webkit',), 'EncoreWebKit13', 'WebKit', None),
     # No Foundation import here, otherwise the SDK supplies its own conformance.
     (('rounding',), 'EncoreRounding', 'Foundation', None),
 )
@@ -114,6 +122,8 @@ def link_command(sdk, output, objects, companion):
         '-Xlinker', '-install_name', '-Xlinker', INSTALL_NAME,
         '-Xlinker', '-rpath', '-Xlinker', RPATHS[0],
         '-Xlinker', '-rpath', '-Xlinker', RPATHS[1],
+        '-Xlinker', '-framework', '-Xlinker', 'PassKit',
+        '-Xlinker', '-framework', '-Xlinker', 'Vision',
         '-o', str(output),
         *[str(path) for path in objects],
         str(companion),

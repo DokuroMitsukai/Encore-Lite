@@ -313,3 +313,71 @@ void encoreInvokeUIAction(id action, id sender) {
         ((void (^)(id))handler)(action);
     }
 }
+
+// MARK: - iOS 14/15 UIKit classes and accessibility helpers
+
+ENCORE_RUNTIME_CLASS(UIButtonConfiguration)
+@interface EncoreButtonConfiguration : NSObject <NSCopying>
+@end
+@implementation EncoreButtonConfiguration
++ (instancetype)plainButtonConfiguration { return [[self alloc] init]; }
++ (instancetype)grayButtonConfiguration { return [[self alloc] init]; }
++ (instancetype)tintedButtonConfiguration { return [[self alloc] init]; }
++ (instancetype)filledButtonConfiguration { return [[self alloc] init]; }
+- (id)copyWithZone:(NSZone *)zone { return [[self.class alloc] init]; }
+@end
+
+ENCORE_RUNTIME_CLASS(UIPointerInteraction)
+@interface EncorePointerInteraction : NSObject
+@property (nonatomic, weak, readonly) id delegate;
+@property (nonatomic, weak) UIView *view;
+@property (nonatomic, getter=isEnabled) BOOL enabled;
+- (instancetype)initWithDelegate:(nullable id)delegate;
+- (void)invalidate;
+@end
+@implementation EncorePointerInteraction {
+    __weak id _delegate;
+}
+- (instancetype)initWithDelegate:(id)delegate {
+    if ((self = [super init])) { _delegate = delegate; _enabled = YES; }
+    return self;
+}
+- (id)delegate { return _delegate; }
+- (void)didMoveToView:(UIView *)view { _view = view; }
+- (void)willMoveToView:(UIView *)view { (void)view; _view = nil; }
+- (void)invalidate {}
+@end
+
+ENCORE_RUNTIME_CLASS(UIScribbleInteraction)
+@interface EncoreScribbleInteraction : NSObject
+@property (nonatomic, weak, readonly) id delegate;
+@property (nonatomic, weak) UIView *view;
+@property (nonatomic, readonly, getter=isHandlingWriting) BOOL handlingWriting;
+- (instancetype)initWithDelegate:(nullable id)delegate;
+@end
+@implementation EncoreScribbleInteraction {
+    __weak id _delegate;
+}
+- (instancetype)initWithDelegate:(id)delegate {
+    if ((self = [super init])) { _delegate = delegate; }
+    return self;
+}
+- (id)delegate { return _delegate; }
+- (BOOL)isHandlingWriting { return NO; }
+- (void)didMoveToView:(UIView *)view { _view = view; }
+- (void)willMoveToView:(UIView *)view { (void)view; _view = nil; }
+@end
+
+__attribute__((visibility("default")))
+BOOL UIAccessibilityButtonShapesEnabled(void) { return NO; }
+
+__attribute__((visibility("default")))
+BOOL UIAccessibilityPrefersCrossFadeTransitions(void) { return NO; }
+
+__attribute__((visibility("default")))
+NSString *const UIAccessibilityButtonShapesEnabledStatusDidChangeNotification =
+    @"UIAccessibilityButtonShapesEnabledStatusDidChangeNotification";
+
+__attribute__((visibility("default")))
+NSString *const UIAccessibilityPrefersCrossFadeTransitionsStatusDidChangeNotification =
+    @"UIAccessibilityPrefersCrossFadeTransitionsStatusDidChangeNotification";

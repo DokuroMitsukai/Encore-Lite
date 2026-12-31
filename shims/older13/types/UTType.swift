@@ -225,6 +225,7 @@ public struct UTType: Hashable, Codable, Sendable {
     public static var heic: UTType { constant("public.heic", image) }
     public static var heif: UTType { constant("public.heif", image) }
     public static var livePhoto: UTType { constant("com.apple.live-photo", image) }
+    public static var webP: UTType { constant("org.webmproject.webp", image) }
 
     public static var audiovisualContent: UTType { constant("public.audiovisual-content", content) }
     public static var movie: UTType { constant("public.movie", audiovisualContent) }
