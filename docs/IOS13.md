@@ -100,6 +100,10 @@ The decrypted Grindr 26.29.0 app (`com.grindrguy.grindrx`, minimum iOS 15) is th
 - **Other frameworks:** StoreKit 2 transaction/product APIs, MapKit annotations and bindings, AVKit/AVFoundation async properties, Combine async publishers, UIKit/UTType/CoreData/CloudKit additions, `os.Logger`, Dispatch initializers, CryptoKit P-256 DER, QuartzCore, and the small Objective-C/C framework shims (`CoreTelephony`, `CoreMedia`, `Security`, `CoreLocation`, `MetricKit`, `DeviceCheck`, `UserNotifications`, `AppTrackingTransparency`) are included.
 - **Limitations:** Chained pointer format 6 conversion and embedded `@rpath` framework symbol resolution are deliberately out of scope for this pass. Many SwiftUI shims are visual/behavioral approximations (eager stacks, empty page tab pages, identity modifiers, and a partially wired focus wrapper). The witness-table constructor depends on Swift 6's resilient witness descriptor layout and has only been validated by static export/layout checks and the macOS control tests, not on an iOS 13 device.
 
+### Input layout diagnostics
+
+For a development launch, set `ENCORE_DUMP_VIEWS=1` or place `encore_dump_views.flag` next to the app executable. If the app leaves SIGUSR1 available, sending it to the test process writes an `encore13_views` snapshot on the main thread. The snapshot includes window focus, view bounds and constraint priorities. For collapsed text fields, it also includes the constraints that affect horizontal layout. It omits text, placeholders and button titles.
+
 ## Loader decision
 
 The Apple linker shipped with iPhoneOS SDK 27.1 generated classic binds for arm64 iOS 13.1, chained pointer format 2 for 13.4 and format 6 for 15.0. The 15.0 control with `-Wl,-no_fixup_chains` used classic binds.

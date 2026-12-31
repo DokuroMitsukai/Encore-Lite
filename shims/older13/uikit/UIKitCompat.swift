@@ -540,19 +540,23 @@ private final class EncoreListContentView: UIView, UIContentView {
 
 // MARK: - UIControl event handlers enumeration
 
+@_silgen_name("encoreEnumerateUIControlHandlers13")
+private func encoreEnumerateUIControlHandlers13(
+    _ control: UIControl,
+    _ visitor: @convention(block) (UIAction?, AnyObject?, Selector?, UInt, UnsafeMutablePointer<ObjCBool>) -> Void
+)
+
 @available(iOS 15.0, *)
 extension UIControl {
     @_silgen_name("$sSo9UIControlC5UIKitE22enumerateEventHandlersyyySo8UIActionCSg_ypSg_10ObjectiveC8SelectorVtSgSo0A6EventsVSbztXEF")
     public func encoreEnumerateEventHandlers(
         _ iterator: (UIAction?, (Any?, Selector)?, UIControl.Event, inout Bool) -> Void
     ) {
-        var stop = false
-        let events = allControlEvents
-        for target in allTargets {
-            guard let actions = actions(forTarget: target, forControlEvent: events) else { continue }
-            for actionName in actions {
-                iterator(nil, (target, NSSelectorFromString(actionName)), events, &stop)
-                if stop { return }
+        withoutActuallyEscaping(iterator) { visit in
+            encoreEnumerateUIControlHandlers13(self) { action, target, selector, events, flag in
+                var stop = flag.pointee.boolValue
+                visit(action, selector.map { (target, $0) }, UIControl.Event(rawValue: events), &stop)
+                flag.pointee = ObjCBool(stop)
             }
         }
     }

@@ -289,31 +289,6 @@ ENCORE_RUNTIME_CLASS(UISheetPresentationControllerDetent)
 
 @end
 
-// MARK: - UIAction invocation helper (used by the Swift button/bar-button shims)
-
-__attribute__((visibility("default")))
-void encoreInvokeUIAction(id action, id sender) {
-    if (!action) return;
-    SEL perform = NSSelectorFromString(@"performWithSender:target:");
-    if ([action respondsToSelector:perform]) {
-        @try {
-            ((void (*)(id, SEL, id, id))objc_msgSend)(action, perform, sender, nil);
-            return;
-        } @catch (NSException *exception) {
-            (void)exception;
-        }
-    }
-    id handler = nil;
-    @try {
-        handler = [action valueForKey:@"handler"];
-    } @catch (NSException *exception) {
-        (void)exception;
-    }
-    if (handler) {
-        ((void (^)(id))handler)(action);
-    }
-}
-
 // MARK: - iOS 14/15 UIKit classes and accessibility helpers
 
 ENCORE_RUNTIME_CLASS(UIButtonConfiguration)
